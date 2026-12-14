@@ -49,6 +49,7 @@ final class HKL_Inhalte {
 		if ( false === get_option( self::OPT_MAIL ) ) {
 			update_option( self::OPT_MAIL, self::MAIL_STD );
 		}
+		self::alle_schuetzen();
 	}
 
 	public static function darf_shop() {
@@ -83,6 +84,7 @@ final class HKL_Inhalte {
 		add_action( 'admin_post_hkl_bestand', array( __CLASS__, 'handle_bestand' ) );
 		add_action( 'admin_post_hkl_res_erhalten', array( __CLASS__, 'handle_erhalten' ) );
 		add_action( 'template_redirect', array( __CLASS__, 'lesen' ) );
+		add_action( 'template_redirect', array( __CLASS__, 'leser' ) );
 	}
 
 	/** Ist das Dokument «nur lesen»? (Standard: ja) */
@@ -102,20 +104,102 @@ final class HKL_Inhalte {
 		return ( $pfad && 0 === strpos( $pfad, realpath( $up['basedir'] ) ) && is_file( $pfad ) ) ? $pfad : '';
 	}
 
-	/** Adresse zum Lesen im Browser (nur eingeloggt, ohne die eigentliche Datei-Adresse zu zeigen). */
-	public static function lese_url( $id ) {
-		return add_query_arg( array( 'hkl_lesen' => (int) $id ), home_url( '/' ) );
+	/** Geschützter Ordner (direkter Zugriff gesperrt). */
+	const ORDNER = 'hkl-geschuetzt';
+
+	/** Legt den geschützten Ordner an und sperrt ihn gegen direkten Aufruf. */
+	public static function schutz_ordner() {
+		$up  = wp_get_upload_dir();
+		$dir = trailingslashit( $up['basedir'] ) . self::ORDNER;
+		if ( ! is_dir( $dir ) ) {
+			wp_mkdir_p( $dir );
+		}
+		$ht = "# HKL Trainings: kein direkter Zugriff\n<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n\tOrder allow,deny\n\tDeny from all\n</IfModule>\nOptions -Indexes\n";
+		if ( ! file_exists( $dir . '/.htaccess' ) || file_get_contents( $dir . '/.htaccess' ) !== $ht ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
+			file_put_contents( $dir . '/.htaccess', $ht ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		}
+		if ( ! file_exists( $dir . '/index.php' ) ) {
+			file_put_contents( $dir . '/index.php', "<?php\n// Stille ist Gold.\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		}
+		return $dir;
 	}
 
-	/** Liefert ein PDF aus der Mediathek nur an eingeloggte Mitglieder aus, zum Anzeigen statt Herunterladen. */
+	/**
+	 * Verschiebt das PDF eines «Nur lesen»-Dokuments in den geschützten Ordner
+	 * (mit zufälligem Namenszusatz) und passt Mediathek und Dokument an.
+	 */
+	public static function schuetzen( $id ) {
+		if ( ! self::nur_lesen( $id ) ) {
+			return false;
+		}
+		$url  = (string) get_post_meta( $id, '_hkl_url', true );
+		$pfad = self::lokale_datei( $url );
+		if ( ! $pfad || 'pdf' !== strtolower( pathinfo( $pfad, PATHINFO_EXTENSION ) ) ) {
+			return false;
+		}
+		$dir = self::schutz_ordner();
+		if ( 0 === strpos( $pfad, realpath( $dir ) . DIRECTORY_SEPARATOR ) ) {
+			return false; // schon geschützt
+		}
+		$name = pathinfo( $pfad, PATHINFO_FILENAME ) . '-' . strtolower( wp_generate_password( 12, false ) ) . '.pdf';
+		$ziel = $dir . '/' . $name;
+		if ( ! @rename( $pfad, $ziel ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
+			return false;
+		}
+		$up      = wp_get_upload_dir();
+		$neu_url = trailingslashit( $up['baseurl'] ) . self::ORDNER . '/' . $name;
+		$att     = attachment_url_to_postid( $url );
+		if ( $att ) {
+			update_post_meta( $att, '_wp_attached_file', self::ORDNER . '/' . $name );
+			wp_update_post( array( 'ID' => $att, 'guid' => $neu_url ) );
+			// Vorschaubilder der ersten Seite entfernen (würden den Inhalt zeigen).
+			$meta = wp_get_attachment_metadata( $att );
+			if ( is_array( $meta ) && ! empty( $meta['sizes'] ) ) {
+				foreach ( $meta['sizes'] as $gr ) {
+					if ( ! empty( $gr['file'] ) ) {
+						@unlink( dirname( $pfad ) . '/' . $gr['file'] ); // phpcs:ignore
+					}
+				}
+				unset( $meta['sizes'] );
+				wp_update_attachment_metadata( $att, $meta );
+			}
+		}
+		update_post_meta( $id, '_hkl_url', esc_url_raw( $neu_url ) );
+		return true;
+	}
+
+	/** Alle bestehenden «Nur lesen»-PDFs schützen (beim Update). */
+	public static function alle_schuetzen() {
+		self::schutz_ordner();
+		$ids = get_posts( array( 'post_type' => self::DOK, 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids' ) );
+		$n   = 0;
+		foreach ( $ids as $id ) {
+			$n += self::schuetzen( $id ) ? 1 : 0;
+		}
+		return $n;
+	}
+
+	/** Adresse des Lesers (eigene Seite mit PDF.js, ohne Download und Druck). */
+	public static function leser_url( $id ) {
+		return add_query_arg( array( 'hkl_leser' => (int) $id ), home_url( '/' ) );
+	}
+
+	/** Darf der aktuelle Besucher dieses Dokument lesen? */
+	private static function darf_lesen( $id ) {
+		return HKL_Bereich::ist_mitglied() && self::DOK === get_post_type( $id ) && 'publish' === get_post_status( $id );
+	}
+
+	/** Liefert die PDF-Daten an den Leser: nur eingeloggt, nur mit gültigem Schlüssel, nicht als direkter Seitenaufruf. */
 	public static function lesen() {
 		if ( empty( $_GET['hkl_lesen'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			return;
 		}
-		$id = (int) $_GET['hkl_lesen']; // phpcs:ignore WordPress.Security.NonceVerification
-		if ( ! HKL_Bereich::ist_mitglied() || self::DOK !== get_post_type( $id ) || 'publish' !== get_post_status( $id ) ) {
+		$id    = (int) $_GET['hkl_lesen']; // phpcs:ignore WordPress.Security.NonceVerification
+		$ziel  = isset( $_SERVER['HTTP_SEC_FETCH_DEST'] ) ? sanitize_key( wp_unslash( $_SERVER['HTTP_SEC_FETCH_DEST'] ) ) : '';
+		$nonce = isset( $_GET['k'] ) ? sanitize_key( wp_unslash( $_GET['k'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		if ( ! self::darf_lesen( $id ) || ! wp_verify_nonce( $nonce, 'hkl_lesen_' . $id ) || ( $ziel && 'empty' !== $ziel ) ) {
 			status_header( 403 );
-			exit( 'Nur für eingeloggte Mitglieder.' );
+			exit( 'Nur für eingeloggte Mitglieder, im Leser der Bibliothek.' );
 		}
 		$pfad = self::lokale_datei( get_post_meta( $id, '_hkl_url', true ) );
 		if ( ! $pfad || 'pdf' !== strtolower( pathinfo( $pfad, PATHINFO_EXTENSION ) ) ) {
@@ -123,13 +207,82 @@ final class HKL_Inhalte {
 			exit( 'Datei nicht gefunden.' );
 		}
 		nocache_headers();
-		header( 'Content-Type: application/pdf' );
-		header( 'Content-Disposition: inline; filename="' . sanitize_file_name( get_the_title( $id ) ) . '.pdf"' );
+		header( 'Content-Type: application/octet-stream' );
 		header( 'Content-Length: ' . filesize( $pfad ) );
 		header( 'X-Content-Type-Options: nosniff' );
 		header( 'X-Robots-Tag: noindex, nofollow' );
 		header( 'Cache-Control: private, no-store' );
 		readfile( $pfad ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		exit;
+	}
+
+	/** Eigene Leser-Seite: zeigt das PDF seitenweise als Bild (PDF.js), ohne Download- oder Druckknopf. */
+	public static function leser() {
+		if ( empty( $_GET['hkl_leser'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			return;
+		}
+		$id = (int) $_GET['hkl_leser']; // phpcs:ignore WordPress.Security.NonceVerification
+		nocache_headers();
+		header( 'X-Robots-Tag: noindex, nofollow' );
+		header( 'Cache-Control: private, no-store' );
+		if ( ! self::darf_lesen( $id ) ) {
+			status_header( 403 );
+			exit( 'Nur für eingeloggte Mitglieder.' );
+		}
+		$daten = add_query_arg( array( 'hkl_lesen' => $id, 'k' => wp_create_nonce( 'hkl_lesen_' . $id ) ), home_url( '/' ) );
+		$js    = plugins_url( 'assets/pdfjs/', HKL_TRAININGS_FILE );
+		header( 'Content-Type: text/html; charset=utf-8' );
+		?><!DOCTYPE html>
+<html lang="de-CH"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title><?php echo esc_html( get_the_title( $id ) ); ?></title>
+<style>
+html,body{margin:0;background:#525659;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#leiste{position:sticky;top:0;z-index:2;display:flex;gap:6px;align-items:center;justify-content:center;padding:6px;background:#2b2e31;color:#fff;font-size:14px}
+#leiste button{background:#444a50;color:#fff;border:0;border-radius:6px;padding:6px 11px;font-size:15px;cursor:pointer}
+#leiste button:hover{background:#5b636b}
+#seiten{padding:10px 0 30px}
+.seite{display:block;margin:0 auto 10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.4);max-width:none}
+#info{color:#fff;text-align:center;padding:30px 10px}
+.wz{position:fixed;bottom:6px;right:10px;color:rgba(255,255,255,.55);font-size:11px;pointer-events:none}
+@media print{body{display:none!important}}
+</style></head>
+<body oncontextmenu="return false" ondragstart="return false">
+<div id="leiste"><button type="button" id="minus" aria-label="Verkleinern">−</button><span id="zoom">100%</span><button type="button" id="plus" aria-label="Vergrössern">+</button><span id="nr" style="margin-left:10px"></span></div>
+<div id="seiten"><div id="info">Dokument wird geladen …</div></div>
+<div class="wz">Nur für Mitglieder · nicht weitergeben</div>
+<script src="<?php echo esc_url( $js . 'pdf.min.js' ); ?>"></script>
+<script>
+(function(){
+var lib=window.pdfjsLib, box=document.getElementById('seiten'), info=document.getElementById('info'), faktor=1, doc=null, gen=0;
+if(!lib){info.textContent='Der Leser konnte nicht geladen werden.';return;}
+lib.GlobalWorkerOptions.workerSrc=<?php echo wp_json_encode( $js . 'pdf.worker.min.js' ); ?>;
+window.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&/^[psu]$/i.test(e.key)){e.preventDefault();}});
+function zeichnen(){
+  var g=++gen; box.innerHTML=''; var breite=Math.min(box.clientWidth-16,1000), dpr=Math.min(window.devicePixelRatio||1,2);
+  document.getElementById('zoom').textContent=Math.round(faktor*100)+'%';
+  var fertig=0;
+  for(var i=1;i<=doc.numPages;i++){(function(n){
+    var c=document.createElement('canvas'); c.className='seite'; c.dataset.n=n; box.appendChild(c);
+    doc.getPage(n).then(function(p){
+      if(g!==gen)return;
+      var v0=p.getViewport({scale:1}), sk=breite/v0.width*faktor, v=p.getViewport({scale:sk*dpr});
+      c.width=v.width;c.height=v.height;c.style.width=(v.width/dpr)+'px';c.style.height=(v.height/dpr)+'px';
+      c._p=p;c._v=v;beob.observe(c);
+    });
+  })(i);}
+}
+var beob=('IntersectionObserver' in window)?new IntersectionObserver(function(es){es.forEach(function(e){var c=e.target;if(e.isIntersecting){document.getElementById('nr').textContent='Seite '+c.dataset.n+' / '+doc.numPages;if(!c._fertig){c._fertig=1;c._p.render({canvasContext:c.getContext('2d'),viewport:c._v});}}});},{rootMargin:'600px 0px'}):{observe:function(c){c._fertig=1;c._p.render({canvasContext:c.getContext('2d'),viewport:c._v});}};
+document.getElementById('plus').onclick=function(){faktor=Math.min(3,faktor+0.25);zeichnen();};
+document.getElementById('minus').onclick=function(){faktor=Math.max(0.5,faktor-0.25);zeichnen();};
+var rt;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(function(){if(doc)zeichnen();},250);});
+fetch(<?php echo wp_json_encode( $daten ); ?>,{credentials:'same-origin',cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.arrayBuffer();})
+ .then(function(b){return lib.getDocument({data:new Uint8Array(b),isEvalSupported:false}).promise;})
+ .then(function(d){doc=d;zeichnen();})
+ .catch(function(){info.textContent='Das Dokument konnte nicht geladen werden. Bitte Seite neu laden oder neu einloggen.';});
+})();
+</script>
+</body></html>
+		<?php
 		exit;
 	}
 
@@ -217,7 +370,7 @@ final class HKL_Inhalte {
 		?>
 		<p><label for="hkl_dok_url"><strong>Adresse der Datei oder des Links</strong></label><br>
 			<input type="url" class="large-text" id="hkl_dok_url" name="hkl_dok_url" value="<?php echo esc_attr( get_post_meta( $post->ID, '_hkl_url', true ) ); ?>" placeholder="https://…"></p>
-		<p><label><input type="checkbox" name="hkl_nur_lesen" value="1" <?php checked( self::nur_lesen( $post->ID ) ); ?>> 📖 Nur zum Lesen anbieten (kein «Öffnen»-Link; PDFs aus der Mediathek werden im Mitgliederbereich angezeigt, ohne die Datei-Adresse zu zeigen)</label></p>
+		<p><label><input type="checkbox" name="hkl_nur_lesen" value="1" <?php checked( self::nur_lesen( $post->ID ) ); ?>> 📖 Nur zum Lesen anbieten (kein «Öffnen»-Link; PDFs aus der Mediathek werden in einen geschützten Ordner verschoben und nur im Leser des Mitgliederbereichs angezeigt, ohne Download und Druck)</label></p>
 		<p class="description">Datei hochladen: oben im Editor «Dateien hinzufügen» klicken, Datei hochladen, dann bei «Datei-URL» auf «URL in Zwischenablage kopieren» und hier einfügen. Oder einen Link einfügen (z.B. Wiktenauer, YouTube, Google Drive). Der Text im Editor ist eine optionale Beschreibung.</p>
 		<?php
 	}
@@ -228,6 +381,7 @@ final class HKL_Inhalte {
 		}
 		update_post_meta( $post_id, '_hkl_nur_lesen', empty( $_POST['hkl_nur_lesen'] ) ? '0' : '1' );
 		update_post_meta( $post_id, '_hkl_url', esc_url_raw( wp_unslash( isset( $_POST['hkl_dok_url'] ) ? $_POST['hkl_dok_url'] : '' ) ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		self::schuetzen( $post_id );
 	}
 
 	public static function box_produkt( $post ) {
@@ -572,7 +726,7 @@ final class HKL_Inhalte {
 				$nur   = self::nur_lesen( $d->ID );
 				$lokal = $nur && 'pdf' === $ext && self::lokale_datei( $url );
 				if ( $lokal ) {
-					$vs = self::lese_url( $d->ID ) . '#toolbar=0&navpanes=0&view=FitH';
+					$vs = self::leser_url( $d->ID );
 				}
 				$link  = $url && ! $nur;
 				$icon  = 'pdf' === $ext || false !== strpos( $url, 'drive.google.com' ) ? '📄' : ( in_array( $ext, array( 'doc', 'docx', 'odt', 'xls', 'xlsx', 'ppt', 'pptx' ), true ) ? '📝' : ( in_array( $ext, array( 'jpg', 'jpeg', 'png', 'gif', 'webp' ), true ) ? '🖼️' : ( in_array( $ext, array( 'mp4', 'mov' ), true ) ? '🎬' : '🔗' ) ) );
