@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HKL Trainings
  * Description: Öffentlicher Trainingskalender mit Anmeldung für Mitglieder und Anzeige des Ausrüstungsstatus (Historische Kampfkunst Luzern).
- * Version:     2.7.5
+ * Version:     2.7.6
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author:      Historische Kampfkunst Luzern
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class HKL_Trainings {
 
-	const VERSION   = '2.7.5';
+	const VERSION   = '2.7.6';
 	const CPT       = 'hkl_training';
 	const CAP       = 'hkl_anmelden';
 	const ROLE      = 'hkl_mitglied';
@@ -953,6 +953,9 @@ final class HKL_Trainings {
 .hkl-kalender .hkl-chip-icons{display:flex!important;flex-wrap:wrap;gap:1px 5px;margin-top:3px;align-items:center}
 .hkl-kalender .hkl-chip-icons .hkl-ci-g{display:inline-flex!important;flex-wrap:wrap;align-items:center;gap:1px}
 .hkl-kalender .hkl-chip-icons .hkl-icon{width:19px;height:19px}
+.hkl-kalender a.hkl-chip .hkl-ci-tot{display:inline-flex!important;align-items:center;gap:2px;background:#fff;color:#1f1f1f!important;border-radius:9px;padding:0 6px 0 4px;font-weight:700;font-size:.9em;line-height:1.45;margin-right:2px}
+.hkl-kalender a.hkl-chip .hkl-ci-tot *{color:#1f1f1f!important}
+.hkl-kalender a.hkl-chip .hkl-ci-tot svg{width:11px;height:11px}
 .hkl-kalender .hkl-chip-icons b{font-size:.9em;margin-right:1px}
 .hkl-kalender .hkl-info{display:inline-block;position:relative!important;margin:0 0 .8em}
 .hkl-kalender .hkl-info>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:.9em;border:1px solid currentColor;border-radius:16px;padding:3px 12px 3px 4px}
@@ -1221,7 +1224,8 @@ final class HKL_Trainings {
 
 	/** Ausrüstungs-Icons im Kalenderkästchen: pro Art «2×» + ein Icon, Reihenfolge Vollmontur, Maske, Leihausrüstung. */
 	private static function chip_icons( $counts ) {
-		$h = '';
+		$tot = array_sum( array_map( 'intval', $counts ) );
+		$h   = '<span class="hkl-ci-tot" title="' . esc_attr( $tot . ' Teilnehmende insgesamt' ) . '"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><circle cx="12" cy="7.5" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5z" fill="currentColor"/></svg>' . $tot . '</span>';
 		foreach ( self::anzeige_stati() as $k => $st ) {
 			$n = isset( $counts[ $k ] ) ? (int) $counts[ $k ] : 0;
 			if ( $n ) {
@@ -1301,8 +1305,8 @@ final class HKL_Trainings {
 				$html .= $ich ? '<span class="hkl-chip-ok" aria-label="angemeldet">✓</span>' : '';
 				$html .= $m['beginn'] ? '<span class="hkl-chip-zeit">' . esc_html( $m['beginn'] ) . '</span> ' : '';
 				$html .= '<span class="hkl-chip-titel">' . esc_html( $titel ) . '</span>';
-				if ( $ctx['icons'] && $n && ! $m['abgesagt'] ) {
-					$html .= self::chip_icons( $ctx['counts'][ $id ] );
+				if ( $ctx['icons'] && ! $m['abgesagt'] ) {
+					$html .= self::chip_icons( $n ? $ctx['counts'][ $id ] : array() );
 				}
 				$html .= '</a>';
 			}
