@@ -32,7 +32,9 @@ final class HKL_Verwaltung {
 			self::zurueck( 'gast_entfernt', 0, 'hkl-t-' . $id );
 		}
 		$name = sanitize_text_field( wp_unslash( isset( $_POST['gast_name'] ) ? $_POST['gast_name'] : '' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-		$art  = isset( $_POST['gast_art'] ) ? sanitize_key( $_POST['gast_art'] ) : 'schnupper';
+		$wahl = isset( $_POST['gast_wahl'] ) ? sanitize_key( $_POST['gast_wahl'] ) : 'schnupper';
+		$opt  = HKL_Trainings::gast_optionen();
+		$o    = isset( $opt[ $wahl ] ) ? $opt[ $wahl ] : $opt['schnupper'];
 		if ( '' === $name ) {
 			self::zurueck( 'gast_name_fehlt', 0, 'hkl-t-' . $id );
 		}
@@ -41,8 +43,9 @@ final class HKL_Verwaltung {
 			array(
 				'training_id' => $id,
 				'name'        => mb_substr( $name, 0, 100 ),
-				'art'         => isset( HKL_Trainings::gast_arten()[ $art ] ) ? $art : 'schnupper',
-				'eigene'      => empty( $_POST['gast_eigene'] ) ? 0 : 1,
+				'art'         => $o[0],
+				'ausruestung' => $o[1],
+				'eigene'      => in_array( $o[1], array( 'voll', 'maske' ), true ) ? 1 : 0,
 				'erfasst_von' => get_current_user_id(),
 				'created_at'  => current_time( 'mysql' ),
 			)
@@ -294,14 +297,13 @@ final class HKL_Verwaltung {
 		}
 		if ( ! $m['abgesagt'] ) {
 			$arten = '';
-			foreach ( HKL_Trainings::gast_arten() as $k => $l ) {
-				$arten .= '<option value="' . esc_attr( $k ) . '">' . esc_html( $l ) . '</option>';
+			foreach ( HKL_Trainings::gast_optionen() as $k => $o ) {
+				$arten .= '<option value="' . esc_attr( $k ) . '">' . esc_html( $o[2] ) . '</option>';
 			}
 			$html .= '<details class="hkl-gast-neu"><summary>➕ Gast hinzufügen</summary><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">'
 				. '<input type="hidden" name="action" value="hkl_gast"><input type="hidden" name="termin_id" value="' . (int) $id . '">' . wp_nonce_field( 'hkl_gast_' . $id, '_wpnonce', true, false )
 				. '<input type="text" name="gast_name" placeholder="Name des Gastes" required maxlength="100">'
-				. '<select name="gast_art" aria-label="Art">' . $arten . '</select>'
-				. '<label><input type="checkbox" name="gast_eigene" value="1"> bringt eigene Ausrüstung mit</label>'
+				. '<select name="gast_wahl" aria-label="Art und Ausrüstung">' . $arten . '</select>'
 				. '<button type="submit" value="gast">Gast eintragen</button></form></details>';
 		}
 		return $html . '</div>';

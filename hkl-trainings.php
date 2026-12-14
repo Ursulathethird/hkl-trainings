@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HKL Trainings
  * Description: Öffentlicher Trainingskalender mit Anmeldung für Mitglieder und Anzeige des Ausrüstungsstatus (Historische Kampfkunst Luzern).
- * Version:     2.7.4
+ * Version:     2.7.5
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author:      Historische Kampfkunst Luzern
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class HKL_Trainings {
 
-	const VERSION   = '2.7.4';
+	const VERSION   = '2.7.5';
 	const CPT       = 'hkl_training';
 	const CAP       = 'hkl_anmelden';
 	const ROLE      = 'hkl_mitglied';
@@ -41,7 +41,7 @@ final class HKL_Trainings {
 	public static function anzeige_stati() {
 		return self::stati() + array(
 			'gast' => array(
-				'label' => 'Gast (Schnuppertraining oder Besuch) ohne eigene Ausrüstung',
+				'label' => 'Gast im Schnuppertraining (braucht Leihmaterial)',
 				'kurz'  => 'Gast',
 				'farbe' => '#1565c0',
 			),
@@ -86,6 +86,27 @@ final class HKL_Trainings {
 
 	public static function gast_arten() {
 		return array( 'schnupper' => 'Schnuppertraining', 'besuch' => 'Besuch' );
+	}
+
+	/** Auswahl beim Erfassen: Schlüssel => [Art, Ausrüstung, Beschriftung]. */
+	public static function gast_optionen() {
+		return array(
+			'schnupper' => array( 'schnupper', '', 'Schnuppertraining (braucht Leihmaterial)' ),
+			'voll'      => array( 'besuch', 'voll', 'Komplette Schutzausrüstung' ),
+			'maske'     => array( 'besuch', 'maske', 'Nur Maske und Handschuhe' ),
+			'keine'     => array( 'besuch', 'keine', 'Keine Ausrüstung (braucht Leihmaterial)' ),
+		);
+	}
+
+	/** Icon eines Gastes: Schnuppertraining = blaue Feder, sonst seine Ausrüstung. */
+	public static function gast_icon( $g ) {
+		if ( 'schnupper' === $g->art ) {
+			return 'gast';
+		}
+		if ( ! empty( $g->ausruestung ) && isset( self::stati()[ $g->ausruestung ] ) ) {
+			return $g->ausruestung;
+		}
+		return ! empty( $g->eigene ) ? 'voll' : 'gast';
 	}
 
 	public static function init() {
@@ -152,6 +173,7 @@ final class HKL_Trainings {
 				name varchar(100) NOT NULL,
 				art varchar(20) NOT NULL,
 				eigene tinyint(1) NOT NULL DEFAULT 0,
+				ausruestung varchar(20) NOT NULL DEFAULT '',
 				erfasst_von bigint(20) unsigned NOT NULL DEFAULT 0,
 				created_at datetime NOT NULL,
 				PRIMARY KEY  (id),
@@ -664,9 +686,9 @@ final class HKL_Trainings {
 			$out[ (int) $r->training_id ][ $r->ausruestung ] = (int) $r->n;
 		}
 		$g     = self::gast_table();
-		$gaeste = $wpdb->get_results( "SELECT training_id, eigene, COUNT(*) AS n FROM {$g} WHERE training_id IN ({$in}) GROUP BY training_id, eigene" ); // phpcs:ignore WordPress.DB
+		$gaeste = $wpdb->get_results( "SELECT training_id, art, ausruestung, eigene, COUNT(*) AS n FROM {$g} WHERE training_id IN ({$in}) GROUP BY training_id, art, ausruestung, eigene" ); // phpcs:ignore WordPress.DB
 		foreach ( (array) $gaeste as $r ) {
-			$k = $r->eigene ? 'voll' : 'gast';
+			$k = self::gast_icon( $r );
 			$t = (int) $r->training_id;
 			$out[ $t ][ $k ] = ( isset( $out[ $t ][ $k ] ) ? $out[ $t ][ $k ] : 0 ) + (int) $r->n;
 		}
@@ -1057,7 +1079,7 @@ final class HKL_Trainings {
 			foreach ( self::anzeige_stati() as $k => $st ) {
 				$teile .= '<div class="hkl-info-z">' . self::icon_svg( $k ) . '<span>' . esc_html( $st['label'] ) . '</span></div>';
 			}
-			$teile .= '<small>Die Zahl vor dem Icon zeigt, wie viele Personen so ausgerüstet kommen, z.B. 2× Maske. Gäste mit eigener Ausrüstung zählen bei der vollen Ausrüstung mit.</small>';
+			$teile .= '<small>Die Zahl vor dem Icon zeigt, wie viele Personen so ausgerüstet kommen, z.B. 2× Maske. Besuchende Gäste zählen bei ihrer Ausrüstung mit.</small>';
 		}
 		if ( ! empty( $ctx['darf'] ) ) {
 			$teile .= '<strong>Anmelden</strong><ul class="hkl-info-l">';
@@ -1387,7 +1409,8 @@ final class HKL_Trainings {
 					$html .= '<li>' . self::icon_svg( $r->ausruestung ) . ' ' . esc_html( $u ? $u->display_name : 'Gelöschter Benutzer' ) . '</li>';
 				}
 				foreach ( $gaeste as $g ) {
-					$html .= '<li>' . self::icon_svg( $g->eigene ? 'voll' : 'gast' ) . ' ' . esc_html( $g->name ) . ' <small>(Gast, ' . esc_html( isset( $arten[ $g->art ] ) ? $arten[ $g->art ] : $g->art ) . ( $g->eigene ? ', eigene Ausrüstung' : '' ) . ')</small>' . HKL_Verwaltung::gast_entfernen_knopf( $id, (int) $g->id ) . '</li>';
+					$ik    = self::gast_icon( $g );
+					$html .= '<li>' . self::icon_svg( $ik ) . ' ' . esc_html( $g->name ) . ' <small>(Gast, ' . esc_html( isset( $arten[ $g->art ] ) ? $arten[ $g->art ] : $g->art ) . ( 'gast' !== $ik ? ', ' . esc_html( self::stati()[ $ik ]['kurz'] ) : '' ) . ')</small>' . HKL_Verwaltung::gast_entfernen_knopf( $id, (int) $g->id ) . '</li>';
 				}
 				$html .= '</ul></details>';
 			}
