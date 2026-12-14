@@ -4,11 +4,12 @@ Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen 
 
 ## Neu in Version 2.8
 
-**2.8.1/2.8.2: Geschützte PDFs in der Bibliothek**
+**2.8.1 bis 2.8.4: Geschützte PDFs in der Bibliothek**
 - PDFs, die auf «📖 Nur zum Lesen» stehen, werden beim Update und bei jedem Speichern in den Ordner `uploads/hkl-geschuetzt/` verschoben (mit zufälligem Namenszusatz). Dieser Ordner ist für direkte Aufrufe gesperrt; die alten Datei-Adressen funktionieren nicht mehr.
 - «📖 Lesen» öffnet einen eigenen Leser (PDF.js), der die Seiten als Bild zeigt. Es gibt keinen Download- und keinen Druckknopf, Rechtsklick und Drucken sind gesperrt, unten steht «Nur für Mitglieder · nicht weitergeben».
 - Die PDF-Daten gibt es nur für eingeloggte Mitglieder, mit einem Schlüssel, der nur im Leser gilt.
 - Steht der PDF-Link nur in der Beschreibung, übernimmt das Plugin ihn ins Feld «Adresse» und entfernt den offenen Link aus dem Text (ab 2.8.2).
+- **Suche im Leser (ab 2.8.4):** Oben im Leser gibt es das Feld «🔍 Im Buch suchen». Es listet alle Treffer mit Seitenzahl und Textausschnitt; ein Tipp springt zur Stelle und markiert sie gelb, mit ‹ › oder Enter geht es zum nächsten Treffer. Gescannte Seiten ohne Textebene (z.B. ein Titelbild) lassen sich nicht durchsuchen.
 - Ehrlich gesagt: Wer es unbedingt will, kann den Bildschirm abfotografieren. Weitergeben per Link oder Datei ist aber nicht mehr möglich.
 
 
@@ -171,4 +172,4 @@ Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
 - Wird ein Training gelöscht, werden seine Anmeldungen mitgelöscht. Wird ein Benutzer gelöscht, ebenso.
 - Die Daten liegen in der Tabelle `wp_hkl_anmeldungen` (Präfix je nach Installation). Beim Deaktivieren bleibt alles erhalten.
 - Datum und Monatsnamen sind fix auf Deutsch, unabhängig von der Spracheinstellung.
-- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.8.3). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
+- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.8.4). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
