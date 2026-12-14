@@ -28,6 +28,10 @@ final class HKL_Konto {
 	public static function seite_anlegen() {
 		$id = (int) get_option( self::OPT_SEITE );
 		if ( $id && 'page' === get_post_type( $id ) && 'trash' !== get_post_status( $id ) ) {
+			// Ab 2.7 heisst die Seite nur noch «Login».
+			if ( 'Mitglieder-Login' === get_the_title( $id ) ) {
+				wp_update_post( array( 'ID' => $id, 'post_title' => 'Login' ) );
+			}
 			return;
 		}
 		global $wpdb;
@@ -37,7 +41,7 @@ final class HKL_Konto {
 				array(
 					'post_type'    => 'page',
 					'post_status'  => 'publish',
-					'post_title'   => 'Mitglieder-Login',
+					'post_title'   => 'Login',
 					'post_name'    => 'login',
 					'post_content' => '<!-- wp:shortcode -->[hkl_login]<!-- /wp:shortcode -->',
 				)
@@ -195,7 +199,7 @@ final class HKL_Konto {
 
 		$status   = isset( $_GET['hkl_login'] ) ? sanitize_key( $_GET['hkl_login'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		$redirect = isset( $_GET['redirect_to'] ) ? esc_url_raw( wp_unslash( $_GET['redirect_to'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
-		$html    .= '<h3>Mitglieder-Login</h3>';
+		$html    .= '<h3>Login für Mitglieder</h3>';
 		if ( 'fehler' === $status ) {
 			$html .= '<div class="hkl-fehlerbox">E-Mail-Adresse oder Passwort stimmt nicht. Bitte nochmals versuchen.</div>';
 		} elseif ( 'gesperrt' === $status ) {

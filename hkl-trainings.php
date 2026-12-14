@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HKL Trainings
  * Description: Öffentlicher Trainingskalender mit Anmeldung für Mitglieder und Anzeige des Ausrüstungsstatus (Historische Kampfkunst Luzern).
- * Version:     2.6.2
+ * Version:     2.7.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author:      Historische Kampfkunst Luzern
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class HKL_Trainings {
 
-	const VERSION   = '2.6.2';
+	const VERSION   = '2.7.0';
 	const CPT       = 'hkl_training';
 	const CAP       = 'hkl_anmelden';
 	const ROLE      = 'hkl_mitglied';
@@ -37,6 +37,17 @@ final class HKL_Trainings {
 	}
 
 	/** Reihenfolge = Reihenfolge der Anzeige. */
+	/** Alle Icon-Arten im Kalender: die drei Ausrüstungen plus Gäste (blaue Feder). */
+	public static function anzeige_stati() {
+		return self::stati() + array(
+			'gast' => array(
+				'label' => 'Gast (Schnuppertraining oder Besuch) ohne eigene Ausrüstung',
+				'kurz'  => 'Gast',
+				'farbe' => '#1565c0',
+			),
+		);
+	}
+
 	public static function stati() {
 		return array(
 			'voll'   => array(
@@ -60,6 +71,21 @@ final class HKL_Trainings {
 	public static function table() {
 		global $wpdb;
 		return $wpdb->prefix . 'hkl_anmeldungen';
+	}
+
+	public static function gast_table() {
+		global $wpdb;
+		return $wpdb->prefix . 'hkl_gaeste';
+	}
+
+	public static function gaeste_for( $training_id ) {
+		global $wpdb;
+		$t = self::gast_table();
+		return (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE training_id = %d ORDER BY created_at ASC", $training_id ) ); // phpcs:ignore WordPress.DB
+	}
+
+	public static function gast_arten() {
+		return array( 'schnupper' => 'Schnuppertraining', 'besuch' => 'Besuch' );
 	}
 
 	public static function init() {
@@ -116,6 +142,20 @@ final class HKL_Trainings {
 				PRIMARY KEY  (id),
 				UNIQUE KEY training_user (training_id,user_id),
 				KEY user_id (user_id)
+			) {$charset};"
+		);
+		$gt = self::gast_table();
+		dbDelta(
+			"CREATE TABLE {$gt} (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				training_id bigint(20) unsigned NOT NULL,
+				name varchar(100) NOT NULL,
+				art varchar(20) NOT NULL,
+				eigene tinyint(1) NOT NULL DEFAULT 0,
+				erfasst_von bigint(20) unsigned NOT NULL DEFAULT 0,
+				created_at datetime NOT NULL,
+				PRIMARY KEY  (id),
+				KEY training_id (training_id)
 			) {$charset};"
 		);
 
@@ -623,6 +663,13 @@ final class HKL_Trainings {
 		foreach ( (array) $rows as $r ) {
 			$out[ (int) $r->training_id ][ $r->ausruestung ] = (int) $r->n;
 		}
+		$g     = self::gast_table();
+		$gaeste = $wpdb->get_results( "SELECT training_id, eigene, COUNT(*) AS n FROM {$g} WHERE training_id IN ({$in}) GROUP BY training_id, eigene" ); // phpcs:ignore WordPress.DB
+		foreach ( (array) $gaeste as $r ) {
+			$k = $r->eigene ? 'voll' : 'gast';
+			$t = (int) $r->training_id;
+			$out[ $t ][ $k ] = ( isset( $out[ $t ][ $k ] ) ? $out[ $t ][ $k ] : 0 ) + (int) $r->n;
+		}
 		return $out;
 	}
 
@@ -786,7 +833,7 @@ final class HKL_Trainings {
 	 * ------------------------------------------------------------------ */
 
 	public static function icon_svg( $status ) {
-		$stati = self::stati();
+		$stati = self::anzeige_stati();
 		if ( ! isset( $stati[ $status ] ) ) {
 			return '';
 		}
@@ -794,9 +841,11 @@ final class HKL_Trainings {
 			// Weisser Brustharnisch im grünen Kreis = volle Schutzausrüstung.
 			'voll'  => '<circle cx="12" cy="12" r="11.2" fill="currentColor" stroke="#fff" stroke-width="1"/><svg x="4.6" y="4.6" width="14.8" height="14.8" viewBox="100 90 1000 1080"><path d="M250 190 425 125Q600 325 775 125L950 190V250C880 400 930 440 1045 495L1050 550Q1050 750 990 880L1025 970V1025Q600 1150 175 1025V970L210 880Q150 750 150 550L155 495C270 440 320 400 250 250Z" fill="#fff"/><path d="M600 270V870M250 860Q600 960 950 860M200 968Q600 1060 1000 968" fill="none" stroke="currentColor" stroke-width="55" stroke-linecap="round"/></svg>',
 			// Weisse Fechtmaske im gelben Kreis = nur Maske und Handschuhe.
-			'maske' => '<circle cx="12" cy="12" r="11.2" fill="currentColor" stroke="#fff" stroke-width="1"/><svg x="4.2" y="4.2" width="15.6" height="15.6" viewBox="235 140 470 630"><path d="M400 160C470 155 540 165 580 180L680 212 640 232 615 225C640 270 645 330 640 380L650 385 640 520C625 620 560 700 420 745 395 720 380 660 360 590 300 560 265 470 270 370 275 240 330 165 400 160Z" fill="#fff"/><ellipse cx="402" cy="372" rx="76" ry="168" transform="rotate(-6 402 372)" fill="currentColor"/><path d="M520 388 648 384" stroke="currentColor" stroke-width="22" stroke-linecap="round"/></svg>',
+			'maske' => '<circle cx="12" cy="12" r="11.2" fill="currentColor" stroke="#fff" stroke-width="1"/><svg x="3.3" y="3.3" width="17.4" height="17.4" viewBox="235 140 470 630"><path d="M400 160C470 155 540 165 580 180L680 212 640 232 615 225C640 270 645 330 640 380L650 385 640 520C625 620 560 700 420 745 395 720 380 660 360 590 300 560 265 470 270 370 275 240 330 165 400 160Z" fill="#fff"/><ellipse cx="402" cy="372" rx="76" ry="168" transform="rotate(-6 402 372)" fill="currentColor"/><path d="M520 388 648 384" stroke="currentColor" stroke-width="22" stroke-linecap="round"/></svg>',
 			// Weisser Kleiderbügel im roten Kreis = braucht Leihausrüstung.
 			'keine' => '<circle cx="12" cy="12" r="11.2" fill="currentColor" stroke="#fff" stroke-width="1"/><path d="M10.2 7.3a1.8 1.8 0 1 1 2.6 1.6c-.5.3-.8.7-.8 1.2v.6m0 0-6.3 4.6c-.5.4-.2 1.2.4 1.2h11.8c.6 0 .9-.8.4-1.2L12 10.7" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+			// Weisse Feder im blauen Kreis = Gast (Schnuppertraining oder Besuch) ohne eigene Ausrüstung.
+			'gast'  => '<circle cx="12" cy="12" r="11.2" fill="currentColor" stroke="#fff" stroke-width="1"/><path d="M17.6 5.2C12.6 5.4 8.9 8.6 8.2 13.6L7.9 16l2.3-.5c4.6-1 7.4-4.9 7.4-10.3z" fill="#fff"/><path d="M6.4 18.4 15 8.6" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/><path d="M6.2 18.6 8.6 15.9" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>',
 		);
 		return sprintf(
 			'<svg class="hkl-icon hkl-icon-%1$s" viewBox="0 0 24 24" width="22" height="22" style="color:%2$s" role="img" aria-label="%3$s"><title>%3$s</title>%4$s</svg>',
@@ -814,7 +863,7 @@ final class HKL_Trainings {
 			return '<span class="hkl-leer">Noch keine Anmeldungen</span>';
 		}
 		$html = '<span class="hkl-icons">';
-		foreach ( self::stati() as $k => $s ) {
+		foreach ( self::anzeige_stati() as $k => $s ) {
 			$n = isset( $counts[ $k ] ) ? (int) $counts[ $k ] : 0;
 			if ( ! $n ) {
 				continue;
@@ -835,6 +884,8 @@ final class HKL_Trainings {
 		$done = true;
 		return '<style>
 .hkl-kalender{box-sizing:border-box;width:min(1400px,calc(100vw - 32px))!important;max-width:none!important;position:relative;left:50%;transform:translateX(-50%)}
+.hkl-kalender.hkl-zentriert{left:auto!important;transform:none!important}
+.hkl-kalender .hkl-info-zeile{text-align:center}
 .hkl-kalender .hkl-training,.hkl-kalender .hkl-verwaltung,.hkl-kalender .hkl-meldung{max-width:none}
 .hkl-monat{margin:1.6em 0 .6em;font-size:1.2em}
 .hkl-training{border:1px solid #ddd;border-left:6px solid var(--hkl-farbe,#455a64);border-radius:8px;padding:12px 14px;margin:0 0 10px;background:#fff}
@@ -853,10 +904,10 @@ final class HKL_Trainings {
 .hkl-zahl{font-weight:600;margin-right:2px}
 .hkl-total,.hkl-leer{color:#666;font-size:.9em}
 .hkl-login{font-size:.85em;text-align:right;margin-top:1em}
-.hkl-nav{display:flex;align-items:center;gap:10px;margin:1em 0 .6em}
+.hkl-kalender .hkl-nav{display:flex!important;align-items:center;justify-content:center;gap:14px;margin:1em 0 .6em}
 .hkl-nav-titel{margin:0!important;min-width:9em;text-align:center;font-size:1.6em}
 .hkl-kalender .hkl-nav-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;border:1px solid currentColor;text-decoration:none;font-size:1.3em;line-height:1}
-.hkl-nav-heute{margin-left:auto;font-size:.9em}
+.hkl-nav-heute{font-size:.9em}
 .hkl-kalender .hkl-raster{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid #ccc;border-radius:8px;overflow:hidden;background:#fff;color:#1f1f1f!important;margin-bottom:1.5em}
 .hkl-kalender .hkl-raster *{color:inherit}
 .hkl-wt{background:#eceff1;font-weight:700;font-size:.9em;text-align:center;padding:8px 0;border-bottom:1px solid #ccc}
@@ -950,6 +1001,12 @@ final class HKL_Trainings {
 .hkl-kalender .hkl-info>summary{background:#fff!important;color:#1f1f1f!important;border-color:#1565c0!important;font-weight:600}
 .hkl-kalender .hkl-training.hkl-abgesagt{opacity:1;background:#f5f5f5!important}
 .hkl-kalender .hkl-training.hkl-abgesagt .hkl-datum,.hkl-kalender .hkl-training.hkl-abgesagt .hkl-zeit,.hkl-kalender .hkl-training.hkl-abgesagt .hkl-titel{text-decoration:line-through!important;color:#777!important}
+.hkl-kalender .hkl-gast-neu{flex-basis:100%;margin-top:4px}
+.hkl-kalender .hkl-gast-neu summary{cursor:pointer;font-weight:600;color:#1565c0!important;font-size:.92em}
+.hkl-kalender .hkl-gast-neu form{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.hkl-kalender .hkl-gast-neu input[type=text]{padding:5px 8px;border:1px solid #bbb;border-radius:6px;background:#fff;color:#1f1f1f}
+.hkl-kalender form.hkl-gast-weg{display:inline;margin:0}
+.hkl-kalender form.hkl-gast-weg button{padding:0 7px!important;font-size:.8em!important;background:#fff!important;color:#c62828!important;border:1px solid #c62828!important}
 .hkl-kalender .hkl-abgesagt-hinweis{margin-top:8px;font-weight:600;color:#c62828!important}
 </style>';
 	}
@@ -963,6 +1020,9 @@ final class HKL_Trainings {
 			'termin_erstellt'     => array( '%d Termin(e) erstellt.', false ),
 			'termin_gespeichert'  => array( 'Der Termin wurde gespeichert.', false ),
 			'termin_abgesagt'     => array( 'Der Termin ist jetzt als abgesagt markiert.', false ),
+			'gast_ok'             => array( 'Der Gast ist eingetragen.', false ),
+			'gast_entfernt'       => array( 'Der Gast wurde entfernt.', false ),
+			'gast_name_fehlt'     => array( 'Bitte einen Namen für den Gast eingeben.', true ),
 			'termin_aktiviert'    => array( 'Der Termin findet wieder statt.', false ),
 			'termin_geloescht'    => array( 'Der Termin wurde gelöscht (im Backend unter Papierkorb wiederherstellbar).', false ),
 			'termin_fehler'       => array( 'Bitte ein gültiges Datum angeben.', true ),
@@ -994,10 +1054,10 @@ final class HKL_Trainings {
 		}
 		if ( $mit_ausruestung ) {
 			$teile .= '<strong>Ausrüstung der Angemeldeten</strong>';
-			foreach ( self::stati() as $k => $st ) {
+			foreach ( self::anzeige_stati() as $k => $st ) {
 				$teile .= '<div class="hkl-info-z">' . self::icon_svg( $k ) . '<span>' . esc_html( $st['label'] ) . '</span></div>';
 			}
-			$teile .= '<small>Die Zahl vor dem Icon zeigt, wie viele Personen so ausgerüstet kommen, z.B. 2× Maske.</small>';
+			$teile .= '<small>Die Zahl vor dem Icon zeigt, wie viele Personen so ausgerüstet kommen, z.B. 2× Maske. Gäste mit eigener Ausrüstung zählen bei der vollen Ausrüstung mit.</small>';
 		}
 		if ( ! empty( $ctx['darf'] ) ) {
 			$teile .= '<strong>Anmelden</strong><ul class="hkl-info-l">';
@@ -1132,13 +1192,15 @@ final class HKL_Trainings {
 			}
 		}
 
+		// Genau in der Mitte des Fensters ausrichten, egal wie das Theme den Inhalt einrückt.
+		$html .= '<script>(function(){var k=document.getElementById("hkl-kalender");if(!k||k.closest(".hm-inhalt"))return;function z(){k.classList.add("hkl-zentriert");k.style.marginLeft="0px";var r=k.getBoundingClientRect(),w=document.documentElement.clientWidth;k.style.marginLeft=Math.round((w-r.width)/2-r.left)+"px";}z();window.addEventListener("resize",z);window.addEventListener("load",z);})();</script>';
 		return $html . '</div>';
 	}
 
 	/** Ausrüstungs-Icons im Kalenderkästchen: pro Art «2×» + ein Icon, Reihenfolge Vollmontur, Maske, Leihausrüstung. */
 	private static function chip_icons( $counts ) {
 		$h = '';
-		foreach ( self::stati() as $k => $st ) {
+		foreach ( self::anzeige_stati() as $k => $st ) {
 			$n = isset( $counts[ $k ] ) ? (int) $counts[ $k ] : 0;
 			if ( $n ) {
 				$h .= '<span class="hkl-ci-g" title="' . esc_attr( $n . '× ' . $st['kurz'] ) . '"><b>' . $n . '×</b>' . self::icon_svg( $k ) . '</span>';
@@ -1315,12 +1377,17 @@ final class HKL_Trainings {
 		}
 		// Namen nur für Teilnehmende dieses Termins und für den Vorstand.
 		if ( ! $m['abgesagt'] && ! empty( $ctx['mitgl'] ) && ( isset( $ctx['meine'][ $id ] ) || current_user_can( self::CAP_VERW ) ) ) {
-			$rows = self::registrations_for( $id );
-			if ( $rows ) {
-				$html .= '<details class="hkl-teiln"><summary>Wer kommt? (' . count( $rows ) . ')</summary><ul>';
+			$rows   = self::registrations_for( $id );
+			$gaeste = self::gaeste_for( $id );
+			if ( $rows || $gaeste ) {
+				$arten = self::gast_arten();
+				$html .= '<details class="hkl-teiln"><summary>Wer kommt? (' . ( count( $rows ) + count( $gaeste ) ) . ')</summary><ul>';
 				foreach ( $rows as $r ) {
 					$u     = get_userdata( (int) $r->user_id );
 					$html .= '<li>' . self::icon_svg( $r->ausruestung ) . ' ' . esc_html( $u ? $u->display_name : 'Gelöschter Benutzer' ) . '</li>';
+				}
+				foreach ( $gaeste as $g ) {
+					$html .= '<li>' . self::icon_svg( $g->eigene ? 'voll' : 'gast' ) . ' ' . esc_html( $g->name ) . ' <small>(Gast, ' . esc_html( isset( $arten[ $g->art ] ) ? $arten[ $g->art ] : $g->art ) . ( $g->eigene ? ', eigene Ausrüstung' : '' ) . ')</small>' . HKL_Verwaltung::gast_entfernen_knopf( $id, (int) $g->id ) . '</li>';
 				}
 				$html .= '</ul></details>';
 			}
@@ -1364,6 +1431,7 @@ require_once __DIR__ . '/beitritt.php';
 require_once __DIR__ . '/verein.php';
 require_once __DIR__ . '/qr.php';
 require_once __DIR__ . '/updater.php';
+require_once __DIR__ . '/import.php';
 defined( 'HKL_TRAININGS_FILE' ) || define( 'HKL_TRAININGS_FILE', __FILE__ );
 
 register_activation_hook( __FILE__, array( 'HKL_Trainings', 'activate' ) );
@@ -1379,5 +1447,6 @@ HKL_Beitritt::init();
 HKL_Verein::init();
 HKL_QR::init();
 HKL_Updater::init();
+HKL_Import::init();
 // Keine öffentliche Registrierung: Konten entstehen nur über die Einladungslinks.
 add_filter( 'option_users_can_register', '__return_zero' );

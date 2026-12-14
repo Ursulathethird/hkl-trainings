@@ -82,6 +82,55 @@ final class HKL_Inhalte {
 		add_action( 'admin_post_hkl_reservation', array( __CLASS__, 'handle_reservation' ) );
 		add_action( 'admin_post_hkl_bestand', array( __CLASS__, 'handle_bestand' ) );
 		add_action( 'admin_post_hkl_res_erhalten', array( __CLASS__, 'handle_erhalten' ) );
+		add_action( 'template_redirect', array( __CLASS__, 'lesen' ) );
+	}
+
+	/** Ist das Dokument «nur lesen»? (Standard: ja) */
+	public static function nur_lesen( $id ) {
+		return '0' !== get_post_meta( $id, '_hkl_nur_lesen', true );
+	}
+
+	/** Pfad einer Datei aus der eigenen Mediathek, sonst ''. */
+	private static function lokale_datei( $url ) {
+		$up   = wp_get_upload_dir();
+		$base = preg_replace( '#^https?:#', '', $up['baseurl'] );
+		$rel  = preg_replace( '#^https?:#', '', (string) $url );
+		if ( 0 !== strpos( $rel, $base . '/' ) ) {
+			return '';
+		}
+		$pfad = realpath( $up['basedir'] . substr( strtok( $rel, '?#' ), strlen( $base ) ) );
+		return ( $pfad && 0 === strpos( $pfad, realpath( $up['basedir'] ) ) && is_file( $pfad ) ) ? $pfad : '';
+	}
+
+	/** Adresse zum Lesen im Browser (nur eingeloggt, ohne die eigentliche Datei-Adresse zu zeigen). */
+	public static function lese_url( $id ) {
+		return add_query_arg( array( 'hkl_lesen' => (int) $id ), home_url( '/' ) );
+	}
+
+	/** Liefert ein PDF aus der Mediathek nur an eingeloggte Mitglieder aus, zum Anzeigen statt Herunterladen. */
+	public static function lesen() {
+		if ( empty( $_GET['hkl_lesen'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			return;
+		}
+		$id = (int) $_GET['hkl_lesen']; // phpcs:ignore WordPress.Security.NonceVerification
+		if ( ! HKL_Bereich::ist_mitglied() || self::DOK !== get_post_type( $id ) || 'publish' !== get_post_status( $id ) ) {
+			status_header( 403 );
+			exit( 'Nur für eingeloggte Mitglieder.' );
+		}
+		$pfad = self::lokale_datei( get_post_meta( $id, '_hkl_url', true ) );
+		if ( ! $pfad || 'pdf' !== strtolower( pathinfo( $pfad, PATHINFO_EXTENSION ) ) ) {
+			status_header( 404 );
+			exit( 'Datei nicht gefunden.' );
+		}
+		nocache_headers();
+		header( 'Content-Type: application/pdf' );
+		header( 'Content-Disposition: inline; filename="' . sanitize_file_name( get_the_title( $id ) ) . '.pdf"' );
+		header( 'Content-Length: ' . filesize( $pfad ) );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'X-Robots-Tag: noindex, nofollow' );
+		header( 'Cache-Control: private, no-store' );
+		readfile( $pfad ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		exit;
 	}
 
 	public static function thumbnails() {
@@ -168,6 +217,7 @@ final class HKL_Inhalte {
 		?>
 		<p><label for="hkl_dok_url"><strong>Adresse der Datei oder des Links</strong></label><br>
 			<input type="url" class="large-text" id="hkl_dok_url" name="hkl_dok_url" value="<?php echo esc_attr( get_post_meta( $post->ID, '_hkl_url', true ) ); ?>" placeholder="https://…"></p>
+		<p><label><input type="checkbox" name="hkl_nur_lesen" value="1" <?php checked( self::nur_lesen( $post->ID ) ); ?>> 📖 Nur zum Lesen anbieten (kein «Öffnen»-Link; PDFs aus der Mediathek werden im Mitgliederbereich angezeigt, ohne die Datei-Adresse zu zeigen)</label></p>
 		<p class="description">Datei hochladen: oben im Editor «Dateien hinzufügen» klicken, Datei hochladen, dann bei «Datei-URL» auf «URL in Zwischenablage kopieren» und hier einfügen. Oder einen Link einfügen (z.B. Wiktenauer, YouTube, Google Drive). Der Text im Editor ist eine optionale Beschreibung.</p>
 		<?php
 	}
@@ -176,6 +226,7 @@ final class HKL_Inhalte {
 		if ( ! isset( $_POST['hkl_dok_nonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['hkl_dok_nonce'] ), 'hkl_dok' ) || ! current_user_can( 'edit_post', $post_id ) ) {
 			return;
 		}
+		update_post_meta( $post_id, '_hkl_nur_lesen', empty( $_POST['hkl_nur_lesen'] ) ? '0' : '1' );
 		update_post_meta( $post_id, '_hkl_url', esc_url_raw( wp_unslash( isset( $_POST['hkl_dok_url'] ) ? $_POST['hkl_dok_url'] : '' ) ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 	}
 
@@ -493,8 +544,9 @@ final class HKL_Inhalte {
 		$html = self::basis_css() . '<style>.hkl-bib h3{margin:1.2em 0 .5em}.hkl-bib ul{list-style:none;margin:0;padding:0}.hkl-bib li{padding:10px 0;border-bottom:1px solid #eee}.hkl-bib li:last-child{border-bottom:0}.hkl-bib .t{font-weight:600;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}.hkl-bib .b{font-size:.9em;color:#555!important;margin-top:2px}.hkl-bib .b>:last-child{margin-bottom:0}'
 			. '.hkl-bib .knopf{font-size:.8em;font-weight:600;border:1px solid #1565c0;color:#1565c0!important;background:#fff;border-radius:14px;padding:2px 10px;cursor:pointer;text-decoration:none}.hkl-bib .knopf[aria-expanded=true]{background:#1565c0;color:#fff!important}'
 			. '.hkl-bib .vs{display:none;margin-top:8px;border:1px solid #ddd;border-radius:8px;overflow:hidden;background:#f2f2f2}.hkl-bib .vs.offen{display:block}.hkl-bib .vs iframe{width:100%;height:75vh;min-height:420px;border:0;display:block;background:#fff}.hkl-bib .vs img{max-width:100%;display:block;margin:0 auto}'
-			. '.hkl-bib .such{width:100%;padding:8px 10px;border:1px solid #bbb!important;border-radius:6px;background:#fff!important;color:#1f1f1f!important;margin-bottom:4px}.hkl-bib .anz{font-size:.85em;color:#666!important}</style><div class="hkl-inh hkl-bib">';
+			. '.hkl-bib .such{width:100%;padding:8px 10px;border:1px solid #bbb!important;border-radius:6px;background:#fff!important;color:#1f1f1f!important;margin-bottom:4px}.hkl-bib .anz{font-size:.85em;color:#666!important}.hkl-bib-hinweis{background:#fff8e1;border:1px solid #f0c36d;border-radius:8px;padding:10px 12px;margin:0 0 14px;font-size:.92em;color:#5d4300!important}.hkl-bib .vs.lesen iframe{height:85vh}</style><div class="hkl-inh hkl-bib">';
 		$html .= self::vs_leiste( self::DOK );
+		$html .= '<div class="hkl-bib-hinweis">⚠️ <strong>Nur für Mitglieder.</strong> Die Bücher und Dokumente sind urheberrechtlich geschützt und nur für das persönliche Studium im Verein bestimmt. Weitergeben, Kopieren, Hochladen an anderen Orten oder Teilen in Chats ist nicht erlaubt.</div>';
 		if ( ! $docs ) {
 			return $html . '<p>Die Bibliothek ist noch leer.</p></div>';
 		}
@@ -517,13 +569,21 @@ final class HKL_Inhalte {
 				$url   = (string) get_post_meta( $d->ID, '_hkl_url', true );
 				$ext   = strtolower( pathinfo( (string) wp_parse_url( $url, PHP_URL_PATH ), PATHINFO_EXTENSION ) );
 				$vs    = self::vorschau_url( $url );
+				$nur   = self::nur_lesen( $d->ID );
+				$lokal = $nur && 'pdf' === $ext && self::lokale_datei( $url );
+				if ( $lokal ) {
+					$vs = self::lese_url( $d->ID ) . '#toolbar=0&navpanes=0&view=FitH';
+				}
+				$link  = $url && ! $nur;
 				$icon  = 'pdf' === $ext || false !== strpos( $url, 'drive.google.com' ) ? '📄' : ( in_array( $ext, array( 'doc', 'docx', 'odt', 'xls', 'xlsx', 'ppt', 'pptx' ), true ) ? '📝' : ( in_array( $ext, array( 'jpg', 'jpeg', 'png', 'gif', 'webp' ), true ) ? '🖼️' : ( in_array( $ext, array( 'mp4', 'mov' ), true ) ? '🎬' : '🔗' ) ) );
 				$titel = esc_html( get_the_title( $d ) );
-				$html .= '<li data-such="' . esc_attr( mb_strtolower( get_the_title( $d ) . ' ' . wp_strip_all_tags( $d->post_content ) . ' ' . $name ) ) . '"><div class="t"><span>' . $icon . ' ' . ( $url ? '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . $titel . '</a>' . ( $ext && strlen( $ext ) <= 4 ? ' <small>(' . esc_html( strtoupper( $ext ) ) . ')</small>' : '' ) : $titel ) . '</span>';
+				$html .= '<li data-such="' . esc_attr( mb_strtolower( get_the_title( $d ) . ' ' . wp_strip_all_tags( $d->post_content ) . ' ' . $name ) ) . '"><div class="t"><span>' . $icon . ' ' . ( $link ? '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . $titel . '</a>' . ( $ext && strlen( $ext ) <= 4 ? ' <small>(' . esc_html( strtoupper( $ext ) ) . ')</small>' : '' ) : $titel ) . '</span>';
 				if ( $vs ) {
-					$html .= '<button type="button" class="knopf hkl-vs-knopf" aria-expanded="false" data-vs="' . esc_url( $vs ) . '" data-bild="' . ( in_array( $ext, array( 'jpg', 'jpeg', 'png', 'gif', 'webp' ), true ) ? '1' : '' ) . '">👁 Vorschau</button>';
+					$html .= '<button type="button" class="knopf hkl-vs-knopf" aria-expanded="false" data-vs="' . esc_url( $vs ) . '" data-bild="' . ( in_array( $ext, array( 'jpg', 'jpeg', 'png', 'gif', 'webp' ), true ) ? '1' : '' ) . '" data-label="' . ( $lokal ? '📖 Lesen' : '👁 Vorschau' ) . '">' . ( $lokal ? '📖 Lesen' : '👁 Vorschau' ) . '</button>';
 				}
-				if ( $url ) {
+				if ( $nur && $url && ! $vs ) {
+					$html .= '<a class="knopf" href="' . esc_url( $url ) . '" target="_blank" rel="noopener">Ansehen ↗</a>';
+				} elseif ( $link ) {
 					$html .= '<a class="knopf" href="' . esc_url( $url ) . '" target="_blank" rel="noopener">Öffnen ↗</a>';
 				}
 				$html .= self::bearbeiten_link( $d->ID );
@@ -531,12 +591,12 @@ final class HKL_Inhalte {
 				if ( trim( $d->post_content ) ) {
 					$html .= '<div class="b">' . wp_kses_post( wpautop( $d->post_content ) ) . '</div>';
 				}
-				$html .= $vs ? '<div class="vs"></div>' : '';
+				$html .= $vs ? '<div class="vs' . ( $lokal ? ' lesen' : '' ) . '"' . ( $lokal ? ' oncontextmenu="return false"' : '' ) . '></div>' : '';
 				$html .= '</li>';
 			}
 			$html .= '</ul></div></div>';
 		}
-		$html .= '<script>(function(){document.querySelectorAll(".hkl-vs-knopf").forEach(function(b){b.addEventListener("click",function(){var v=b.closest("li").querySelector(".vs"),o=!v.classList.contains("offen");if(o&&!v.firstChild){var e;if(b.dataset.bild){e=document.createElement("img");e.src=b.dataset.vs;e.alt="";}else{e=document.createElement("iframe");e.src=b.dataset.vs;e.title="Vorschau";e.setAttribute("allow","fullscreen");}v.appendChild(e);}v.classList.toggle("offen",o);b.setAttribute("aria-expanded",o?"true":"false");b.textContent=o?"✕ Vorschau schliessen":"👁 Vorschau";});});'
+		$html .= '<script>(function(){document.querySelectorAll(".hkl-vs-knopf").forEach(function(b){b.addEventListener("click",function(){var v=b.closest("li").querySelector(".vs"),o=!v.classList.contains("offen");if(o&&!v.firstChild){var e;if(b.dataset.bild){e=document.createElement("img");e.src=b.dataset.vs;e.alt="";}else{e=document.createElement("iframe");e.src=b.dataset.vs;e.title="Vorschau";e.setAttribute("allow","fullscreen");}v.appendChild(e);}v.classList.toggle("offen",o);b.setAttribute("aria-expanded",o?"true":"false");b.textContent=o?"✕ Schliessen":b.dataset.label;});});'
 			. 'var s=document.getElementById("hkl-bib-such");s.addEventListener("input",function(){var q=s.value.toLowerCase().trim();document.querySelectorAll(".hkl-bib li[data-such]").forEach(function(l){l.style.display=!q||l.dataset.such.indexOf(q)>-1?"":"none";});document.querySelectorAll(".hkl-bib-gruppe").forEach(function(g){var n=[].some.call(g.querySelectorAll("li[data-such]"),function(l){return l.style.display!=="none";});g.style.display=n?"":"none";});});})();</script>';
 		return $html . '</div>';
 	}

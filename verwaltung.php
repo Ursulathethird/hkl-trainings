@@ -15,6 +15,49 @@ final class HKL_Verwaltung {
 	public static function init() {
 		add_action( 'admin_post_hkl_termin_speichern', array( __CLASS__, 'handle_speichern' ) );
 		add_action( 'admin_post_hkl_termin_aktion', array( __CLASS__, 'handle_aktion' ) );
+		add_action( 'admin_post_hkl_gast', array( __CLASS__, 'handle_gast' ) );
+	}
+
+	/** Vorstand erfasst oder entfernt einen Gast (Schnuppertraining / Besuch). */
+	public static function handle_gast() {
+		$id = isset( $_POST['termin_id'] ) ? (int) $_POST['termin_id'] : 0;
+		if ( ! self::darf() || ! $id || HKL_Trainings::CPT !== get_post_type( $id ) || ! current_user_can( 'edit_post', $id ) ) {
+			wp_die( 'Keine Berechtigung.' );
+		}
+		check_admin_referer( 'hkl_gast_' . $id );
+		global $wpdb;
+		$t = HKL_Trainings::gast_table();
+		if ( isset( $_POST['entfernen'] ) ) {
+			$wpdb->delete( $t, array( 'id' => (int) $_POST['entfernen'], 'training_id' => $id ) ); // phpcs:ignore WordPress.DB
+			self::zurueck( 'gast_entfernt', 0, 'hkl-t-' . $id );
+		}
+		$name = sanitize_text_field( wp_unslash( isset( $_POST['gast_name'] ) ? $_POST['gast_name'] : '' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$art  = isset( $_POST['gast_art'] ) ? sanitize_key( $_POST['gast_art'] ) : 'schnupper';
+		if ( '' === $name ) {
+			self::zurueck( 'gast_name_fehlt', 0, 'hkl-t-' . $id );
+		}
+		$wpdb->insert( // phpcs:ignore WordPress.DB
+			$t,
+			array(
+				'training_id' => $id,
+				'name'        => mb_substr( $name, 0, 100 ),
+				'art'         => isset( HKL_Trainings::gast_arten()[ $art ] ) ? $art : 'schnupper',
+				'eigene'      => empty( $_POST['gast_eigene'] ) ? 0 : 1,
+				'erfasst_von' => get_current_user_id(),
+				'created_at'  => current_time( 'mysql' ),
+			)
+		);
+		self::zurueck( 'gast_ok', 0, 'hkl-t-' . $id );
+	}
+
+	/** Kleiner ✕-Knopf in «Wer kommt?» (nur Vorstand). */
+	public static function gast_entfernen_knopf( $id, $gast_id ) {
+		if ( ! self::darf() || ! current_user_can( 'edit_post', $id ) ) {
+			return '';
+		}
+		return ' <form class="hkl-gast-weg" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" onsubmit="return confirm(\'Gast entfernen?\')">'
+			. '<input type="hidden" name="action" value="hkl_gast"><input type="hidden" name="termin_id" value="' . (int) $id . '"><input type="hidden" name="entfernen" value="' . (int) $gast_id . '">'
+			. wp_nonce_field( 'hkl_gast_' . $id, '_wpnonce', true, false ) . '<button type="submit" value="gast_weg" title="Gast entfernen">✕</button></form>';
 	}
 
 	public static function darf() {
@@ -248,6 +291,18 @@ final class HKL_Verwaltung {
 		$html .= $m['abgesagt'] ? $form( 'reaktivieren', 'Wieder ansetzen' ) : $form( 'absagen', 'Absagen', 'Diesen Termin absagen? Er erscheint dann durchgestrichen im Kalender, und niemand kann sich mehr anmelden.' );
 		if ( current_user_can( 'delete_post', $id ) ) {
 			$html .= $form( 'loeschen', 'Löschen', 'Diesen Termin wirklich löschen?' );
+		}
+		if ( ! $m['abgesagt'] ) {
+			$arten = '';
+			foreach ( HKL_Trainings::gast_arten() as $k => $l ) {
+				$arten .= '<option value="' . esc_attr( $k ) . '">' . esc_html( $l ) . '</option>';
+			}
+			$html .= '<details class="hkl-gast-neu"><summary>➕ Gast hinzufügen</summary><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">'
+				. '<input type="hidden" name="action" value="hkl_gast"><input type="hidden" name="termin_id" value="' . (int) $id . '">' . wp_nonce_field( 'hkl_gast_' . $id, '_wpnonce', true, false )
+				. '<input type="text" name="gast_name" placeholder="Name des Gastes" required maxlength="100">'
+				. '<select name="gast_art" aria-label="Art">' . $arten . '</select>'
+				. '<label><input type="checkbox" name="gast_eigene" value="1"> bringt eigene Ausrüstung mit</label>'
+				. '<button type="submit" value="gast">Gast eintragen</button></form></details>';
 		}
 		return $html . '</div>';
 	}

@@ -43,7 +43,7 @@ final class HKL_Bereich {
 
 	public static function login_hinweis() {
 		return '<div class="hkl-gesperrt" style="border:1px solid #ddd;border-radius:8px;padding:16px;background:#fff;color:#1f1f1f">'
-			. '🔒 Dieser Bereich ist nur für Mitglieder. <a href="' . esc_url( HKL_Konto::login_url( get_permalink() ) ) . '">Zum Mitglieder-Login</a></div>';
+			. '🔒 Dieser Bereich ist nur für Mitglieder. <a href="' . esc_url( HKL_Konto::login_url( get_permalink() ) ) . '">Zum Login</a></div>';
 	}
 
 	/** Legt die Seiten des Mitgliederbereichs an (falls nicht vorhanden) und merkt sich die IDs. */
@@ -222,7 +222,7 @@ final class HKL_Bereich {
 		if ( is_user_logged_in() && self::seite_url( 'kalender' ) ) {
 			$url = self::seite_url( 'kalender' );
 		}
-		return array( $url, 'Mitglieder-Login' );
+		return array( $url, 'Login' );
 	}
 
 	public static function menue_login( $items, $args ) {
