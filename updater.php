@@ -11,6 +11,8 @@ class HKL_Updater {
 
 	public static function init() {
 		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'pruefen' ) );
+		// Auch beim Lesen ergänzen: so erscheint der Eintrag sofort, ohne auf die nächste WordPress-Prüfung zu warten.
+		add_filter( 'site_transient_update_plugins', array( __CLASS__, 'pruefen' ) );
 		add_filter( 'plugins_api', array( __CLASS__, 'details' ), 10, 3 );
 		add_action( 'upgrader_process_complete', array( __CLASS__, 'cache_leeren' ), 10, 0 );
 		add_filter( 'upgrader_source_selection', array( __CLASS__, 'ordner' ), 10, 4 );
@@ -46,7 +48,13 @@ class HKL_Updater {
 
 	public static function pruefen( $transient ) {
 		if ( ! is_object( $transient ) ) {
-			return $transient;
+			$transient = new stdClass();
+		}
+		if ( ! isset( $transient->response ) || ! is_array( $transient->response ) ) {
+			$transient->response = array();
+		}
+		if ( ! isset( $transient->no_update ) || ! is_array( $transient->no_update ) ) {
+			$transient->no_update = array();
 		}
 		$info = self::info();
 		$bn   = self::basename();
@@ -58,6 +66,7 @@ class HKL_Updater {
 			'url'         => 'https://github.com/' . self::REPO,
 			'package'     => $info ? $info['zip'] : '',
 		);
+		unset( $transient->response[ $bn ], $transient->no_update[ $bn ] );
 		if ( $info && version_compare( $info['version'], HKL_Trainings::VERSION, '>' ) ) {
 			$transient->response[ $bn ] = $item;
 		} else {
