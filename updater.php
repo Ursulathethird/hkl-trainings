@@ -1,6 +1,6 @@
 <?php
 /**
- * Updates direkt von GitHub: WordPress zeigt neue Versionen wie bei jedem anderen Plugin an
+ * Updates direkt von GitHub (Zweig «main»): WordPress zeigt neue Versionen wie bei jedem anderen Plugin an
  * und kann sie automatisch installieren (Plugins › «Automatische Aktualisierungen aktivieren»).
  */
 defined( 'ABSPATH' ) || exit;
@@ -13,6 +13,7 @@ class HKL_Updater {
 		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'pruefen' ) );
 		add_filter( 'plugins_api', array( __CLASS__, 'details' ), 10, 3 );
 		add_action( 'upgrader_process_complete', array( __CLASS__, 'cache_leeren' ), 10, 0 );
+		add_filter( 'upgrader_source_selection', array( __CLASS__, 'ordner' ), 10, 4 );
 	}
 
 	private static function basename() {
@@ -26,29 +27,18 @@ class HKL_Updater {
 			return $info;
 		}
 		$info = array();
-		$r    = wp_remote_get(
-			'https://api.github.com/repos/' . self::REPO . '/releases/latest',
-			array(
-				'timeout' => 10,
-				'headers' => array( 'Accept' => 'application/vnd.github+json', 'User-Agent' => 'hkl-trainings-updater' ),
-			)
+		// Die Version steht im Kopf der Hauptdatei auf dem Zweig «main»; das Paket ist das ZIP dieses Zweigs.
+		$r = wp_remote_get(
+			'https://raw.githubusercontent.com/' . self::REPO . '/main/hkl-trainings.php',
+			array( 'timeout' => 10, 'headers' => array( 'User-Agent' => 'hkl-trainings-updater' ) )
 		);
-		if ( ! is_wp_error( $r ) && 200 === wp_remote_retrieve_response_code( $r ) ) {
-			$d   = json_decode( wp_remote_retrieve_body( $r ), true );
-			$zip = '';
-			foreach ( isset( $d['assets'] ) ? (array) $d['assets'] : array() as $a ) {
-				if ( isset( $a['name'], $a['browser_download_url'] ) && 'hkl-trainings.zip' === $a['name'] ) {
-					$zip = $a['browser_download_url'];
-				}
-			}
-			if ( $zip && ! empty( $d['tag_name'] ) ) {
-				$info = array(
-					'version' => ltrim( (string) $d['tag_name'], 'vV' ),
-					'zip'     => $zip,
-					'text'    => isset( $d['body'] ) ? (string) $d['body'] : '',
-					'datum'   => isset( $d['published_at'] ) ? (string) $d['published_at'] : '',
-				);
-			}
+		if ( ! is_wp_error( $r ) && 200 === wp_remote_retrieve_response_code( $r ) && preg_match( '/^\s*\*\s*Version:\s*([0-9][0-9.]*)/m', wp_remote_retrieve_body( $r ), $t ) ) {
+			$info = array(
+				'version' => $t[1],
+				'zip'     => 'https://github.com/' . self::REPO . '/archive/refs/heads/main.zip',
+				'text'    => 'Alle Änderungen stehen in der Anleitung (LIESMICH.md) auf GitHub.',
+				'datum'   => '',
+			);
 		}
 		set_site_transient( self::CACHE, $info, $info ? 6 * HOUR_IN_SECONDS : HOUR_IN_SECONDS );
 		return $info;
@@ -92,6 +82,19 @@ class HKL_Updater {
 			'last_updated'  => $info ? $info['datum'] : '',
 			'sections'      => array( 'changelog' => $info ? nl2br( esc_html( $info['text'] ) ) : '' ),
 		);
+	}
+
+	/** Das GitHub-ZIP entpackt in «hkl-trainings-main»: in «hkl-trainings» umbenennen. */
+	public static function ordner( $source, $remote_source, $upgrader, $extra = array() ) {
+		global $wp_filesystem;
+		if ( empty( $extra['plugin'] ) || self::basename() !== $extra['plugin'] || ! $wp_filesystem ) {
+			return $source;
+		}
+		$ziel = trailingslashit( $remote_source ) . 'hkl-trainings/';
+		if ( untrailingslashit( $source ) === untrailingslashit( $ziel ) ) {
+			return $source;
+		}
+		return $wp_filesystem->move( $source, $ziel, true ) ? $ziel : new WP_Error( 'hkl_update', 'Update-Ordner konnte nicht umbenannt werden.' );
 	}
 
 	public static function cache_leeren() {

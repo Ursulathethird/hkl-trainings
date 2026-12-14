@@ -4,7 +4,7 @@ Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen 
 
 ## Automatische Updates (ab 2.6.1)
 
-Das Plugin holt neue Versionen selbst von GitHub (Repository «hkl-trainings»). Unter Plugins erscheint dann «Neue Version verfügbar» wie bei jedem anderen Plugin. Klicke einmal bei «HKL Trainings» auf «Automatische Aktualisierungen aktivieren», dann installiert WordPress neue Versionen von selbst. Es werden nur Programmdateien geladen, keine Daten verschickt.
+Das Plugin holt neue Versionen selbst von GitHub (Repository «Ursulathethird/hkl-trainings», Zweig «main»). Unter Plugins erscheint dann «Neue Version verfügbar» wie bei jedem anderen Plugin. Klicke einmal bei «HKL Trainings» auf «Automatische Aktualisierungen aktivieren», dann installiert WordPress neue Versionen von selbst. Es werden nur Programmdateien geladen, keine Daten verschickt.
 
 ## Neu in Version 2.6
 
