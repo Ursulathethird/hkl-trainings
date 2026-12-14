@@ -19,7 +19,12 @@ final class HKL_QR {
 
 	public static function daten() {
 		$d = get_option( self::OPT, array() );
-		return wp_parse_args( is_array( $d ) ? $d : array(), array( 'iban' => '', 'name' => 'Historische Kampfkunst Luzern', 'strasse' => '', 'plz' => '', 'ort' => 'Luzern' ) );
+		return wp_parse_args( is_array( $d ) ? $d : array(), array( 'iban' => '', 'name' => 'Historische Kampfkunst Luzern', 'strasse' => '', 'plz' => '', 'ort' => 'Luzern', 'twint' => '' ) );
+	}
+
+	/** TWINT-Zahlungslink oder ''. */
+	public static function twint() {
+		return (string) self::daten()['twint'];
 	}
 
 	public static function bereit() {
@@ -175,6 +180,7 @@ final class HKL_QR {
 				<tr><th><label for="qr_name">Kontoinhaber</label></th><td><input id="qr_name" name="name" class="regular-text" value="<?php echo esc_attr( $d['name'] ); ?>"></td></tr>
 				<tr><th><label for="qr_strasse">Strasse und Nr.</label></th><td><input id="qr_strasse" name="strasse" class="regular-text" value="<?php echo esc_attr( $d['strasse'] ); ?>"></td></tr>
 				<tr><th><label for="qr_plz">PLZ / Ort</label></th><td><input id="qr_plz" name="plz" size="6" value="<?php echo esc_attr( $d['plz'] ); ?>"> <input name="ort" value="<?php echo esc_attr( $d['ort'] ); ?>"></td></tr>
+				<tr><th><label for="qr_twint">TWINT-Zahlungslink (optional)</label></th><td><input id="qr_twint" name="twint" type="url" class="large-text code" value="<?php echo esc_attr( $d['twint'] ); ?>" placeholder="https://go.twint.ch/…"><p class="description">Wenn ausgefüllt, sehen Mitglieder bei jedem offenen Posten «Mit TWINT bezahlen». Sie geben Betrag und Mitteilung selbst ein; die Zahlung musst du danach von Hand als bezahlt markieren. Gebühr gemäss TWINT-Vertrag.</p></td></tr>
 			</table>
 			<?php submit_button( 'QR-Einstellungen speichern', 'secondary' ); ?>
 		</form>
@@ -195,6 +201,7 @@ final class HKL_QR {
 			'strasse' => sanitize_text_field( isset( $p['strasse'] ) ? $p['strasse'] : '' ),
 			'plz'     => sanitize_text_field( isset( $p['plz'] ) ? $p['plz'] : '' ),
 			'ort'     => sanitize_text_field( isset( $p['ort'] ) ? $p['ort'] : '' ),
+			'twint'   => isset( $p['twint'] ) && preg_match( '#^https://([a-z0-9-]+\.)*twint\.ch/#i', trim( $p['twint'] ) ) ? esc_url_raw( trim( $p['twint'] ) ) : '',
 		);
 		update_option( self::OPT, $neu );
 		$ok = '' === $iban || self::iban_ok( $iban ) ? '1' : 'iban';

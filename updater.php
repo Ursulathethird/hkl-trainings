@@ -16,6 +16,15 @@ class HKL_Updater {
 		add_filter( 'plugins_api', array( __CLASS__, 'details' ), 10, 3 );
 		add_action( 'upgrader_process_complete', array( __CLASS__, 'cache_leeren' ), 10, 0 );
 		add_filter( 'upgrader_source_selection', array( __CLASS__, 'ordner' ), 10, 4 );
+		// «Erneut prüfen» unter Dashboard › Aktualisierungen fragt GitHub sofort neu an.
+		add_action(
+			'load-update-core.php',
+			function () {
+				if ( isset( $_GET['force-check'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+					delete_site_transient( HKL_Updater::CACHE );
+				}
+			}
+		);
 	}
 
 	private static function basename() {
