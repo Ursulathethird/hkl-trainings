@@ -48,7 +48,12 @@ class HKL_Import {
 					}
 				}
 				$d = DateTimeImmutable::createFromFormat( 'Ymd\THis', rtrim( $v, 'Z' ), $utc ? new DateTimeZone( 'UTC' ) : $zone );
-				return $d ? $d->setTimezone( $tz ) : null;
+				if ( ! $d ) {
+					return null;
+				}
+				// Mit Zeitzone (z.B. Europe/Berlin = Schweizer Zeit) die Uhrzeit unverändert übernehmen;
+				// UTC-Zeiten in Schweizer Zeit umrechnen, auch wenn WordPress noch auf UTC steht.
+				return $utc ? $d->setTimezone( new DateTimeZone( 'Europe/Zurich' ) ) : $d;
 			};
 			$start = $dt( $s, $p_s );
 			$ende  = $e ? $dt( $e, $p_e ) : null;
