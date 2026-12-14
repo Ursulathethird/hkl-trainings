@@ -12,6 +12,8 @@ Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen 
 - **Termine importieren (iCal)**: Trainings › «Import (iCal)». Abo-Adresse eines Kalenders einfügen (z.B. SpielerPlus), Vorschau mit Titel und Turnhalle pro Terminart prüfen, importieren. Doppelte werden übersprungen.
 - **Kalender** und Monatsauswahl stehen jetzt genau in der Mitte. Die drei Ausrüstungs-Icons sind gleich gross. Der Menüpunkt heisst nur noch «Login».
 
+- **Teilnahmebedingungen** (2.7.4): «Verhaltensregeln», «Materialregelungen» und «Rechtliches» erscheinen als Zwischentitel, Aufzählungen als Liste. Im Haftungssatz steht neu «Der Verein Historische Kampfkunst Luzern». Die geänderte Fassung erhält automatisch eine neue Fassungsnummer; bisherige Zustimmungen bleiben mit ihrer alten Fassung gespeichert.
+
 ## Automatische Updates (ab 2.6.1)
 
 Das Plugin holt neue Versionen selbst von GitHub (Repository «Ursulathethird/hkl-trainings», Zweig «main»). Unter Plugins erscheint dann «Neue Version verfügbar» wie bei jedem anderen Plugin. Klicke einmal bei «HKL Trainings» auf «Automatische Aktualisierungen aktivieren», dann installiert WordPress neue Versionen von selbst. Es werden nur Programmdateien geladen, keine Daten verschickt.
@@ -151,4 +153,4 @@ Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
 - Wird ein Training gelöscht, werden seine Anmeldungen mitgelöscht. Wird ein Benutzer gelöscht, ebenso.
 - Die Daten liegen in der Tabelle `wp_hkl_anmeldungen` (Präfix je nach Installation). Beim Deaktivieren bleibt alles erhalten.
 - Datum und Monatsnamen sind fix auf Deutsch, unabhängig von der Spracheinstellung.
-- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.7.3). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
+- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.7.4). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.

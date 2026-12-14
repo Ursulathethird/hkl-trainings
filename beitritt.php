@@ -61,6 +61,17 @@ final class HKL_Beitritt {
 		}
 		if ( ! get_option( self::OPT_TEXT ) ) {
 			update_option( self::OPT_TEXT, self::standard_text() );
+		} else {
+			// 2.7.4: Überschrift und Vereinsname in bestehenden Bedingungen anpassen (ergibt automatisch eine neue Fassung).
+			$alt = (string) get_option( self::OPT_TEXT );
+			$neu = str_replace(
+				array( "\nMaterial-Regelungen", '«Historische-kampfkunst.ch» lehnt', '«Historische-Kampfkunst.ch» lehnt', 'Historische-kampfkunst.ch lehnt' ),
+				array( "\nMaterialregelungen", 'Der Verein Historische Kampfkunst Luzern lehnt', 'Der Verein Historische Kampfkunst Luzern lehnt', 'Der Verein Historische Kampfkunst Luzern lehnt' ),
+				$alt
+			);
+			if ( $neu !== $alt ) {
+				update_option( self::OPT_TEXT, $neu );
+			}
 		}
 		$id = (int) get_option( self::OPT_SEITE );
 		if ( ! $id || 'page' !== get_post_type( $id ) || 'trash' === get_post_status( $id ) ) {
@@ -90,7 +101,7 @@ Verhaltensregeln
 - Den Anweisungen der Trainingsleitung ist Folge zu leisten. Die Trainingsleitung kann nach eigenem Ermessen Teilnehmer vom Training ausschliessen und der Halle verweisen, wenn deren Verhalten andere Teilnehmer gefährdet oder deren Grenzen überschreitet.
 - Keine übermässige Gewalt. Alleine kann man nicht fechten. Sei der bestmögliche Trainingspartner und schone dein Gegenüber so gut wie möglich.
 
-Material-Regelungen
+Materialregelungen
 - Die Ausrüstung muss von der Trainingsleitung akzeptiert werden, um Schaden an der Ausrüstung anderer und Personen zu verhindern.
 - Vor der Benutzung eigener Trainingsgegenstände sind die Mittrainierenden über besondere Risiken und Gefahren zu informieren.
 - Insbesondere dürfen ohne ausdrückliche Erlaubnis der Trainingsleitung keine scharf geschliffenen Waffen oder waffenähnliche Gegenstände im Trainingsraum vorhanden sein bzw. benutzt werden. Scharfe Klingen müssen immer sicher und separiert von stumpfen Trainingsgeräten verstaut sein. Sie sollen gekennzeichnet sein, um Verwechslungen zu verhindern, und dürfen niemals ohne deutliche Erwähnung ihrer Eigenschaft weitergegeben werden.
@@ -99,7 +110,7 @@ Rechtliches
 - Teilnehmen können alle, welche nicht an einer Krankheit oder einer psychischen oder physischen Beeinträchtigung leiden, welche beim Training eine Gefahr für die eigene Gesundheit oder die Gesundheit anderer Personen darstellen kann.
 - Die Teilnahme an den Trainingseinheiten ist mit Risiken verbunden und erfolgt auf eigene Gefahr.
 - Versicherung ist Sache der Teilnehmer.
-- «Historische-kampfkunst.ch» lehnt jede Haftung für alle Schäden ab, die im (direkten oder indirekten) Zusammenhang mit der Teilnahme an Trainingseinheiten entstehen können. Speziell dann, wenn die vorliegenden Teilnahmebedingungen missachtet, umgangen oder verletzt wurden.
+- Der Verein Historische Kampfkunst Luzern lehnt jede Haftung für alle Schäden ab, die im (direkten oder indirekten) Zusammenhang mit der Teilnahme an Trainingseinheiten entstehen können. Speziell dann, wenn die vorliegenden Teilnahmebedingungen missachtet, umgangen oder verletzt wurden.
 - Die Teilnehmenden erklären sich hiermit bereit, im Training gelernte Techniken nicht missbräuchlich zu nutzen.
 - Bei Verstössen gegen die Teilnahmebedingungen kann ein Ausschluss von der Trainingsleitung verhängt werden. Dabei besteht kein Anspruch auf eine Erstattung des Kostenbeitrages.
 - Die Teilnahmebedingungen sind von allen Teilnehmern vor dem ersten Training zu studieren und anzuerkennen. Bei Jugendlichen (ab 14 Jahren bis unter 18 Jahren) muss eine erziehungsberechtigte Person die Teilnahmebedingungen mit dem Jugendlichen besprechen und das Einverständnis ebenfalls bestätigen.";
@@ -137,6 +148,31 @@ Rechtliches
 	}
 
 	/** Hash der aktuellen Fassung; jede Fassung wird archiviert, damit belegbar bleibt, was akzeptiert wurde. */
+	/** Bedingungen formatieren: erste Zeile = Titel, Zeilen ohne «-» = Zwischentitel, «- …» = Aufzählung. */
+	public static function text_html( $text ) {
+		$html  = '';
+		$liste = false;
+		$erste = true;
+		foreach ( preg_split( '/\r?\n/', $text ) as $z ) {
+			$z = trim( $z );
+			if ( '' === $z ) {
+				continue;
+			}
+			if ( preg_match( '/^[-•]\s*(.+)$/u', $z, $m ) ) {
+				$html .= ( $liste ? '' : '<ul>' ) . '<li>' . esc_html( $m[1] ) . '</li>';
+				$liste = true;
+				continue;
+			}
+			if ( $liste ) {
+				$html .= '</ul>';
+				$liste = false;
+			}
+			$html .= $erste ? '<h4 class="titel">' . esc_html( $z ) . '</h4>' : ( mb_strlen( $z ) <= 40 ? '<h5>' . esc_html( $z ) . '</h5>' : '<p>' . esc_html( $z ) . '</p>' );
+			$erste = false;
+		}
+		return $html . ( $liste ? '</ul>' : '' );
+	}
+
 	private static function text_version() {
 		$text   = (string) get_option( self::OPT_TEXT );
 		$hash   = substr( md5( $text ), 0, 10 );
@@ -161,7 +197,8 @@ Rechtliches
 .hkl-beitritt .reihe{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 14px}
 .hkl-beitritt label{display:block;font-size:.9em;font-weight:600;margin:0 0 4px}
 .hkl-beitritt input[type=text],.hkl-beitritt input[type=email],.hkl-beitritt input[type=tel],.hkl-beitritt input[type=date],.hkl-beitritt input[type=password],.hkl-beitritt textarea{width:100%;box-sizing:border-box;padding:9px;font-size:1em;border:1px solid #bbb;border-radius:6px;background:#fff;margin:0 0 12px}
-.hkl-beitritt .text{max-height:300px;overflow:auto;white-space:pre-line;border:1px solid #ccc;border-radius:6px;padding:12px;font-size:.88em;background:#fafafa;margin-bottom:12px}
+.hkl-beitritt .text h4,.hkl-beitritt .text h5{font-family:inherit!important;color:inherit;letter-spacing:0;text-transform:none}.hkl-beitritt .text h4{margin:0 0 8px;font-size:1.15em}.hkl-beitritt .text h5{margin:16px 0 4px;font-size:1.05em;font-weight:700}.hkl-beitritt .text ul{margin:0 0 0 1.2em;padding:0}.hkl-beitritt .text li{margin:3px 0}.hkl-beitritt .text p{margin:6px 0}
+.hkl-beitritt .text{max-height:300px;overflow:auto;border:1px solid #ccc;border-radius:6px;padding:12px;font-size:.88em;background:#fafafa;margin-bottom:12px}
 .hkl-beitritt .check{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:10px 0}
 .hkl-beitritt .check input{margin-top:4px}
 .hkl-beitritt .radio label{display:flex;gap:8px;align-items:center;font-weight:400}
@@ -237,7 +274,7 @@ Rechtliches
 		$html .= '</div>';
 
 		$html .= '<h3>4. Teilnahmebedingungen</h3>';
-		$html .= '<div class="text" tabindex="0">' . esc_html( (string) get_option( self::OPT_TEXT ) ) . '</div>';
+		$html .= '<div class="text" tabindex="0">' . self::text_html( (string) get_option( self::OPT_TEXT ) ) . '</div>';
 		$html .= '<div id="hkl-jugend" style="display:none"><p class="klein">Du bist unter 18. Eine erziehungsberechtigte Person muss die Teilnahmebedingungen mit dir besprechen und zustimmen.</p>';
 		$html .= '<label for="b-erz">Name der erziehungsberechtigten Person</label><input type="text" id="b-erz" name="erziehungsberechtigt" value="' . $v( 'erziehungsberechtigt' ) . '">';
 		$html .= '<label class="check"><input type="checkbox" name="erz_ok" value="1"> Die erziehungsberechtigte Person hat die Teilnahmebedingungen mit mir besprochen und ist einverstanden.</label></div>';
