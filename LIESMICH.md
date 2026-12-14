@@ -2,6 +2,24 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.9: Kassier, Raten und Jahresrechnung
+
+**Rolle «Kassier»**
+- Neue Rolle «Kassier» (Benutzer › Profil › Rolle). Der Kassier hat alle Rechte des Vorstands und dazu als Einziger Zugang zu «Mitglieder & Beiträge» und den Zahlungen. Der übrige Vorstand sieht diese Seite nicht mehr. Administratoren behalten den Zugang.
+
+**Zahlungsrhythmus**
+- Unter «Meine Zahlungen» wählt jedes aktive Mitglied: jährlich, halbjährlich (Januar und Juli) oder vierteljährlich (Januar, April, Juli, Oktober). Der Jahresbeitrag bleibt gleich und wird aufgeteilt (auf 5 Rappen gerundet, die letzte Rate gleicht aus).
+- Der Kassier sieht den Rhythmus als Abzeichen beim Mitglied und kann ihn unter «⚙️ Mitgliedschaft & Beitrag» ändern. Ein Wechsel gilt für Rechnungen, die noch nicht erstellt sind.
+
+**Seite «Mitglieder & Beiträge»**
+- Oben wählt der Kassier das **Jahr**. Es gilt für die Zahlen, die Posten der Mitglieder (offene Posten werden immer gezeigt), Einnahmen/Ausgaben und die Jahresrechnung.
+- **⚠️ Überfällige Rechnungen:** Liste aller offenen Rechnungen nach Fälligkeit, mit Tagen Verzug. Darunter aufklappbar: Rechnungen, die im gewählten Jahr zu spät bezahlt wurden.
+- **📒 Einnahmen und Ausgaben:** Datum, Art, Kategorie, Betrag und Beschreibung erfassen (Kategorien wie in der bisherigen Jahresrechnung: Hallenmiete, Beschaffung Vereinsmaterial, Workshop usw.). Bezahlte Mitgliederbeiträge und andere Zahlungen von Mitgliedern zählen automatisch als Einnahmen (nach Zahlungsdatum).
+- **🏦 Bilanz:** Kontostand des Vereinskontos per 31.12. (und Vorjahr) sowie Schulden eintragen. Das Plugin prüft, ob die Kontoveränderung zum Jahresergebnis passt.
+
+**📄 Jahresrechnung für die Steuer**
+- Pro Jahr eine Druckansicht im Aufbau der bisherigen Jahresrechnungen: Ertrag, Aufwand, Jahresgewinn/-verlust, Bilanz, Zusatzangaben und Unterschriftszeilen. «Drucken / als PDF speichern» erzeugt das PDF. Dazu gibt es die Buchungen des Jahres als CSV.
+
 ## Neu in Version 2.8
 
 **2.8.6: Login-Knopf auf dem Handy**
@@ -182,4 +200,4 @@ Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
 - Wird ein Training gelöscht, werden seine Anmeldungen mitgelöscht. Wird ein Benutzer gelöscht, ebenso.
 - Die Daten liegen in der Tabelle `wp_hkl_anmeldungen` (Präfix je nach Installation). Beim Deaktivieren bleibt alles erhalten.
 - Datum und Monatsnamen sind fix auf Deutsch, unabhängig von der Spracheinstellung.
-- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.8.6). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
+- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.9.0). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.

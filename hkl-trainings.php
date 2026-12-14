@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HKL Trainings
  * Description: Öffentlicher Trainingskalender mit Anmeldung für Mitglieder und Anzeige des Ausrüstungsstatus (Historische Kampfkunst Luzern).
- * Version:     2.8.6
+ * Version:     2.9.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author:      Historische Kampfkunst Luzern
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class HKL_Trainings {
 
-	const VERSION   = '2.8.6';
+	const VERSION   = '2.9.0';
 	const CPT       = 'hkl_training';
 	const CAP       = 'hkl_anmelden';
 	const ROLE      = 'hkl_mitglied';
@@ -189,6 +189,7 @@ final class HKL_Trainings {
 		HKL_Beitritt::install();
 		HKL_Verein::install();
 		HKL_Inhalte::install();
+		HKL_Kasse::install();
 		update_option( 'hkl_trainings_version', self::VERSION );
 
 		self::register_cpt();
@@ -203,7 +204,8 @@ final class HKL_Trainings {
 		if ( ! get_role( self::ROLE_VS ) ) {
 			add_role( self::ROLE_VS, 'Vorstand', array( 'read' => true ) );
 		}
-		$vorstand_caps = array_merge( array( 'read', self::CAP, self::CAP_VERW, 'list_users', HKL_Zahlungen::CAP ), self::termin_caps(), HKL_News::caps(), HKL_Inhalte::caps() );
+		// Mitglieder & Beiträge (HKL_Zahlungen::CAP) hat nur noch der Kassier (und der Administrator).
+		$vorstand_caps = array_merge( array( 'read', self::CAP, self::CAP_VERW, 'list_users' ), self::termin_caps(), HKL_News::caps(), HKL_Inhalte::caps() );
 		foreach ( array( self::ROLE_VS, 'administrator' ) as $r ) {
 			$role = get_role( $r );
 			if ( $role ) {
@@ -212,6 +214,7 @@ final class HKL_Trainings {
 				}
 			}
 		}
+		HKL_Kasse::rollen( $vorstand_caps );
 	}
 
 	/** Nach einem Plugin-Update (ZIP ersetzt) Rollen und Tabelle nachziehen. */
@@ -1464,6 +1467,7 @@ require_once __DIR__ . '/qr.php';
 require_once __DIR__ . '/updater.php';
 require_once __DIR__ . '/import.php';
 require_once __DIR__ . '/app.php';
+require_once __DIR__ . '/kasse.php';
 defined( 'HKL_TRAININGS_FILE' ) || define( 'HKL_TRAININGS_FILE', __FILE__ );
 
 register_activation_hook( __FILE__, array( 'HKL_Trainings', 'activate' ) );
@@ -1481,5 +1485,6 @@ HKL_QR::init();
 HKL_Updater::init();
 HKL_Import::init();
 HKL_App::init();
+HKL_Kasse::init();
 // Keine öffentliche Registrierung: Konten entstehen nur über die Einladungslinks.
 add_filter( 'option_users_can_register', '__return_zero' );

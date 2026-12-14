@@ -102,7 +102,7 @@ final class HKL_Verein {
 		if ( '' !== $s && false !== $s ) {
 			return 'kein' === $s ? '' : $s;
 		}
-		return array_intersect( (array) $user->roles, array( HKL_Trainings::ROLE, HKL_Trainings::ROLE_VS ) ) ? 'aktiv' : '';
+		return array_intersect( (array) $user->roles, HKL_Kasse::mitglied_rollen() ) ? 'aktiv' : '';
 	}
 
 	public static function stati() {
@@ -118,7 +118,7 @@ final class HKL_Verein {
 	public static function personen() {
 		$users = get_users(
 			array(
-				'role__in' => array( HKL_Trainings::ROLE, HKL_Trainings::ROLE_VS, 'administrator' ),
+				'role__in' => array_merge( HKL_Kasse::mitglied_rollen(), array( 'administrator' ) ),
 				'orderby'  => 'display_name',
 				'number'   => 2000,
 			)
@@ -208,6 +208,8 @@ final class HKL_Verein {
 		if ( get_user_meta( $user->ID, $merker, true ) ) {
 			return false; // einmal angelegt = erledigt, auch wenn der Vorstand ihn später löscht
 		}
+		// Rechnung je nach gewähltem Rhythmus (Jahr, Semester, Quartal).
+		return HKL_Kasse::beitrag_rate( $user, (int) $jahr );
 		list( $betrag, $faellig, $hinweis ) = self::beitrag_fuer( $user->ID, $jahr );
 		$t     = HKL_Zahlungen::table();
 		$email = strtolower( $user->user_email );
@@ -368,6 +370,10 @@ final class HKL_Verein {
 			delete_user_meta( $uid, self::META_PROZENT );
 		}
 		update_user_meta( $uid, self::META_NOTIZ, self::p( 'notiz' ) );
+		$rh = self::p( 'rhythmus' );
+		if ( isset( HKL_Kasse::rhythmen()[ $rh ] ) ) {
+			update_user_meta( $uid, HKL_Kasse::META_RHYTH, $rh );
+		}
 		$ein = self::p( 'eintritt' );
 		if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $ein ) ) {
 			update_user_meta( $uid, self::META_EINTRITT, $ein );
@@ -486,7 +492,7 @@ final class HKL_Verein {
 			return HKL_Bereich::login_hinweis();
 		}
 		if ( ! self::darf() ) {
-			return '<div class="hkl-gesperrt" style="border:1px solid #ddd;border-radius:8px;padding:16px;background:#fff;color:#1f1f1f">🔒 Diese Seite ist nur für den Vorstand.</div>';
+			return '<div class="hkl-gesperrt" style="border:1px solid #ddd;border-radius:8px;padding:16px;background:#fff;color:#1f1f1f">🔒 Diese Seite ist nur für den Kassier.</div>';
 		}
 		global $wpdb;
 		$t      = HKL_Zahlungen::table();
@@ -497,6 +503,8 @@ final class HKL_Verein {
 		}
 		$heute  = current_time( 'Y-m-d' );
 		$jahr   = (int) current_time( 'Y' );
+		$wahl   = isset( $_GET['jahr'] ) ? (int) $_GET['jahr'] : $jahr; // phpcs:ignore WordPress.Security.NonceVerification
+		$wahl   = ( $wahl >= 2000 && $wahl <= $jahr + 1 ) ? $wahl : $jahr;
 		$std    = self::std();
 		$msg    = isset( $_GET['hkl_msg'] ) ? sanitize_key( $_GET['hkl_msg'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 
@@ -526,6 +534,11 @@ final class HKL_Verein {
 			'betrag'    => array( 'Bitte einen gültigen Betrag eingeben.', false ),
 			'neu_fehlt' => array( 'Bitte Bezeichnung, Betrag und mindestens ein Mitglied angeben.', false ),
 			'fehlt'     => array( 'Eintrag nicht gefunden.', false ),
+			'buchung_ok'    => array( 'Buchung erfasst.', true ),
+			'buchung_weg'   => array( 'Buchung gelöscht.', true ),
+			'buchung_fehlt' => array( 'Bitte Datum, Kategorie und einen Betrag grösser als 0 angeben.', false ),
+			'bilanz_ok'     => array( 'Bilanzwerte gespeichert.', true ),
+			'rhythmus'      => array( 'Zahlungsrhythmus gespeichert.', true ),
 		);
 		if ( isset( $meld[ $msg ] ) ) {
 			$html .= '<div class="msg' . ( $meld[ $msg ][1] ? '' : ' f' ) . '">' . esc_html( $meld[ $msg ][0] ) . '</div>';
@@ -556,7 +569,16 @@ final class HKL_Verein {
 				}
 			}
 		}
-		$html .= '<div class="kpi"><div>Aktive Mitglieder<b>' . (int) $aktiv . '</b></div><div>Offen total<b>' . esc_html( HKL_Zahlungen::chf( $summe ) ) . '</b></div><div>Mitglieder mit offenen Beträgen<b>' . (int) $schuldner . '</b></div></div>';
+		$bez_jahr = 0;
+		foreach ( $alle as $r ) {
+			if ( $r->bezahlt_am && (int) substr( $r->bezahlt_am, 0, 4 ) === $wahl && preg_match( '/beitrag/i', $r->bezeichnung ) ) {
+				$bez_jahr += (float) $r->betrag;
+			}
+		}
+		$html .= HKL_Kasse::jahr_wahl( $wahl );
+		$html .= '<div class="kpi"><div>Aktive Mitglieder<b>' . (int) $aktiv . '</b></div><div>Offen total<b>' . esc_html( HKL_Zahlungen::chf( $summe ) ) . '</b></div><div>Mitglieder mit offenen Beträgen<b>' . (int) $schuldner . '</b></div><div>Beiträge bezahlt ' . (int) $wahl . '<b>' . esc_html( HKL_Zahlungen::chf( $bez_jahr ) ) . '</b></div></div>';
+		$html .= HKL_Kasse::abschnitt_ueberfaellig( $wahl );
+		$html .= '<h3>👥 Mitglieder und Beiträge ' . (int) $wahl . '</h3>';
 
 		$html .= '<div class="werkzeug"><input type="search" id="hkl-such" placeholder="🔍 Name, E-Mail oder Telefon suchen"><label><input type="checkbox" id="hkl-nuroffen"> nur mit offenen Beträgen</label><label><input type="checkbox" id="hkl-ehem"> Ehemalige zeigen</label></div>';
 
@@ -565,11 +587,19 @@ final class HKL_Verein {
 			$email  = strtolower( $u->user_email );
 			$st     = self::status( $u );
 			$rs     = isset( $posten[ $email ] ) ? $posten[ $email ] : array();
+			$rs     = array_values(
+				array_filter(
+					$rs,
+					function ( $r ) use ( $wahl ) {
+						return ! $r->bezahlt_am || (int) substr( (string) $r->faellig, 0, 4 ) === $wahl || (int) substr( (string) $r->bezahlt_am, 0, 4 ) === $wahl;
+					}
+				)
+			);
 			$offen  = 0;
 			foreach ( $rs as $r ) {
 				$offen += $r->bezahlt_am ? 0 : (float) $r->betrag;
 			}
-			if ( '' === $st && ! $rs && ! in_array( HKL_Trainings::ROLE, (array) $u->roles, true ) && ! in_array( HKL_Trainings::ROLE_VS, (array) $u->roles, true ) ) {
+			if ( '' === $st && ! $rs && ! array_intersect( HKL_Kasse::mitglied_rollen(), (array) $u->roles ) ) {
 				$ehem = true; // Administrator ohne Mitgliedschaft
 			} else {
 				$ehem = in_array( $st, array( '', 'ausgetreten' ), true );
@@ -588,6 +618,9 @@ final class HKL_Verein {
 				$html .= '<span class="badge erm">Beitrag ' . esc_html( HKL_Zahlungen::chf( $ind ) ) . '</span>';
 			} elseif ( $proz > 0 ) {
 				$html .= '<span class="badge erm">−' . esc_html( self::prozent_text( $proz ) ) . '</span>';
+			}
+			if ( 'jahr' !== HKL_Kasse::rhythmus( $u->ID ) ) {
+				$html .= '<span class="badge">' . esc_html( HKL_Kasse::rhythmus_kurz( HKL_Kasse::rhythmus( $u->ID ) ) ) . '</span>';
 			}
 			$html .= '</span>';
 			$html .= '<span class="r ' . ( $offen > 0 ? 'offen' : 'ok' ) . '">' . ( $offen > 0 ? esc_html( HKL_Zahlungen::chf( $offen ) ) : '✓' ) . '</span></summary>';
@@ -619,7 +652,7 @@ final class HKL_Verein {
 				}
 				$html .= '</tbody></table>';
 			} else {
-				$html .= '<p class="grau">Keine Posten.</p>';
+				$html .= '<p class="grau">Keine Posten in ' . (int) $wahl . '.</p>';
 			}
 
 			// Mitgliedschaft und Ermässigung.
@@ -632,6 +665,11 @@ final class HKL_Verein {
 			$html .= '<label>Jahresbeitrag CHF (leer = Standard ' . esc_html( number_format( $std, 0, '.', "'" ) ) . ')<input name="beitrag" inputmode="decimal" size="8" value="' . esc_attr( $erm ? $ind : '' ) . '"></label>';
 			$html .= '<label>oder Ermässigung in %<input name="prozent" inputmode="decimal" size="5" value="' . esc_attr( $proz > 0 ? self::prozent_text( $proz ) : '' ) . '" placeholder="z.B. 50"></label>';
 			$html .= '<label>Grund (z.B. Student, Familie)<input name="notiz" size="20" value="' . esc_attr( get_user_meta( $u->ID, self::META_NOTIZ, true ) ) . '"></label>';
+			$html .= '<label>Zahlt<select name="rhythmus">';
+			foreach ( HKL_Kasse::rhythmen() as $k => $l ) {
+				$html .= '<option value="' . esc_attr( $k ) . '"' . selected( HKL_Kasse::rhythmus( $u->ID ), $k, false ) . '>' . esc_html( HKL_Kasse::rhythmus_kurz( $k ) === 'Jahr' ? 'jährlich' : ( 'Semester' === HKL_Kasse::rhythmus_kurz( $k ) ? 'halbjährlich' : 'vierteljährlich' ) ) . '</option>';
+			}
+			$html .= '</select></label>';
 			$html .= '<label>Eintritt<input type="date" name="eintritt" value="' . esc_attr( (string) get_user_meta( $u->ID, self::META_EINTRITT, true ) ? get_user_meta( $u->ID, self::META_EINTRITT, true ) : self::eintritt( $u->ID ) ) . '"></label></div>';
 			$html .= '<div class="zeile"><label style="flex-direction:row;gap:6px;font-size:13px"><input type="checkbox" name="anpassen" value="1" checked> offenen Jahresbeitrag ' . (int) $jahr . ' gleich anpassen</label><button>Speichern</button></div></form></div></details>';
 			$html .= '</div></details>';
@@ -650,6 +688,8 @@ final class HKL_Verein {
 			}
 			$html .= '</tbody></table>';
 		}
+
+		$html .= HKL_Kasse::abschnitt_buchungen( $wahl );
 
 		// Neuer Posten / Sammelbestellung.
 		$html .= '<h3 id="hkl-neu">➕ Bestellung oder anderer Posten erfassen</h3><div class="box">' . self::form_start( 'hkl_v_neu', 'hkl_v_neu' );
@@ -679,6 +719,7 @@ final class HKL_Verein {
 
 		$html .= '<script>(function(){var s=document.getElementById("hkl-such"),o=document.getElementById("hkl-nuroffen"),e=document.getElementById("hkl-ehem");function f(){var q=s.value.toLowerCase().replace(/\s+/g," ").trim();document.querySelectorAll("#hkl-liste details.m").forEach(function(d){var z=true;if(q){q.split(" ").forEach(function(w){if(d.dataset.such.indexOf(w)<0&&d.dataset.such.replace(/\s/g,"").indexOf(w)<0)z=false;});}if(o.checked&&d.dataset.offen!=="1")z=false;if(!e.checked&&d.dataset.ehem==="1"&&!q)z=false;d.style.display=z?"":"none";});}s.addEventListener("input",f);o.addEventListener("change",f);e.addEventListener("change",f);'
 			. 'var w=document.getElementById("hkl-wahl-such");w.addEventListener("input",function(){var q=w.value.toLowerCase();document.querySelectorAll("#hkl-wahl label").forEach(function(l){l.style.display=l.dataset.such.indexOf(q)<0?"none":"";});});'
+			. 'document.querySelectorAll(".hkl-zu-m").forEach(function(a){a.addEventListener("click",function(){var d=document.querySelector(a.getAttribute("href"));if(d){d.style.display="";d.open=true;}});});'
 			. 'if(location.hash.indexOf("#hkl-m-")===0){var d=document.querySelector(location.hash);if(d){d.style.display="";d.open=true;}}})();</script>';
 
 		return $html . '</div>';
