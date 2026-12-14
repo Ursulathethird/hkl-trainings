@@ -406,17 +406,17 @@ final class HKL_Kasse {
 	 * ------------------------------------------------------------------ */
 
 	public static function jahr_wahl( $jahr ) {
-		$html = '<form method="get" class="werkzeug" id="hkl-jahr" style="background:#1f1f1f;color:#fff!important;border-radius:8px;padding:8px 12px;margin:0 0 12px">';
+		$html = '<form method="get" id="hkl-jahr" style="display:inline-flex;align-items:center;gap:6px;margin:0">';
 		foreach ( $_GET as $k => $v ) { // phpcs:ignore WordPress.Security.NonceVerification
 			if ( ! in_array( $k, array( 'jahr', 'hkl_msg' ), true ) && is_string( $v ) ) {
 				$html .= '<input type="hidden" name="' . esc_attr( $k ) . '" value="' . esc_attr( wp_unslash( $v ) ) . '">';
 			}
 		}
-		$html .= '<label style="color:#fff!important;font-weight:700">📅 Jahr <select name="jahr" onchange="this.form.submit()">';
+		$html .= '<label style="font-weight:600;display:inline-flex;align-items:center;gap:6px">📅 Jahr <select name="jahr" onchange="this.form.submit()" style="font-weight:600">';
 		foreach ( self::jahre() as $j ) {
 			$html .= '<option value="' . (int) $j . '"' . selected( $jahr, $j, false ) . '>' . (int) $j . '</option>';
 		}
-		$html .= '</select></label><noscript><button>Anzeigen</button></noscript><small style="color:#ddd!important">Gilt für Zahlen, Posten, Einnahmen/Ausgaben und Jahresrechnung.</small></form>';
+		$html .= '</select></label><noscript><button>Anzeigen</button></noscript></form>';
 		return $html;
 	}
 
@@ -434,7 +434,7 @@ final class HKL_Kasse {
 		$spaet = self::verspaetet( $jahr );
 		$summe = array_sum( wp_list_pluck( $ueber, 'betrag' ) );
 		$heute = new DateTimeImmutable( current_time( 'Y-m-d' ) );
-		$html  = '<h3 id="hkl-ueberfaellig">⚠️ Überfällige Rechnungen' . ( $ueber ? ' <span class="badge" style="background:#fdecea">' . count( $ueber ) . ' · ' . esc_html( self::chf( $summe ) ) . '</span>' : '' ) . '</h3>';
+		$html  = '<h3 id="hkl-ueberfaellig" style="margin-top:0!important">⚠️ Überfällige Rechnungen' . ( $ueber ? ' <span class="badge" style="background:#fdecea">' . count( $ueber ) . ' · ' . esc_html( self::chf( $summe ) ) . '</span>' : '' ) . '</h3>';
 		if ( ! $ueber ) {
 			$html .= '<p class="ok">✅ Keine überfälligen Rechnungen.</p>';
 		} else {
@@ -464,8 +464,8 @@ final class HKL_Kasse {
 		$liste = array_unique( array_merge( $kat['einnahme'], $kat['ausgabe'], wp_list_pluck( self::buchungen( $jahr - 1 ), 'kategorie' ) ) );
 		sort( $liste, SORT_NATURAL | SORT_FLAG_CASE );
 		$heute = current_time( 'Y' ) == $jahr ? current_time( 'Y-m-d' ) : $jahr . '-12-31'; // phpcs:ignore WordPress.PHP.StrictComparisons
-		$html  = '<h3 id="hkl-kasse">📒 Einnahmen und Ausgaben ' . (int) $jahr . '</h3>';
-		$html .= '<div class="kpi"><div>Einnahmen total<b class="ok">' . esc_html( self::chf( $r['total_e'] ) ) . '</b></div><div>Ausgaben total<b class="offen">' . esc_html( self::chf( $r['total_a'] ) ) . '</b></div><div>' . ( $r['ergebnis'] >= 0 ? 'Gewinn' : 'Verlust' ) . '<b>' . esc_html( self::chf( $r['ergebnis'] ) ) . '</b></div></div>';
+		$html  = '<h3 id="hkl-kasse" style="margin-top:0!important">📒 Einnahmen und Ausgaben ' . (int) $jahr . '</h3>';
+		$html .= '<p style="margin:0 0 6px"><span class="ok">Einnahmen ' . esc_html( self::chf( $r['total_e'] ) ) . '</span> · <span class="offen">Ausgaben ' . esc_html( self::chf( $r['total_a'] ) ) . '</span> · <strong>' . ( $r['ergebnis'] >= 0 ? 'Gewinn ' : 'Verlust ' ) . esc_html( self::chf( $r['ergebnis'] ) ) . '</strong></p>';
 		$html .= '<p class="grau" style="margin:0 0 6px">Bezahlte Mitgliederbeiträge und andere Zahlungen von Mitgliedern werden automatisch als Einnahmen gezählt (nach Zahlungsdatum). Hier erfasst du alles andere.</p>';
 		$html .= '<div class="box"><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="hkl_buchung"><input type="hidden" name="jahr" value="' . (int) $jahr . '">' . wp_nonce_field( 'hkl_buchung', '_wpnonce', true, false );
 		$html .= '<div class="zeile"><label>Datum<input type="date" name="datum" required value="' . esc_attr( $heute ) . '"></label>';
@@ -532,9 +532,20 @@ final class HKL_Kasse {
 		$verein = get_bloginfo( 'name' );
 		$q     = HKL_QR::daten();
 		$adr   = array( 'adresse' => trim( $q['strasse'] . "\n" . trim( $q['plz'] . ' ' . $q['ort'] ) ) );
+		global $wpdb;
 		$aktiv = 0;
+		$soll  = 0;
+		$ist   = 0;
+		$tz    = HKL_Zahlungen::table();
+		$rows  = array();
+		foreach ( $wpdb->get_results( "SELECT * FROM {$tz}" ) as $row ) { // phpcs:ignore WordPress.DB
+			$rows[ $row->email ][] = $row;
+		}
 		foreach ( HKL_Verein::personen() as $u ) {
-			$aktiv += 'aktiv' === HKL_Verein::status( $u ) ? 1 : 0;
+			$aktiv += 'aktiv' === HKL_Verein::status_im_jahr( $u, $jahr ) ? 1 : 0;
+			$b      = HKL_Verein::beitraege_jahr( $u, isset( $rows[ strtolower( $u->user_email ) ] ) ? $rows[ strtolower( $u->user_email ) ] : array(), $jahr );
+			$soll  += $b[0];
+			$ist   += $b[1];
 		}
 		$z = function ( $v ) {
 			return null === $v ? '–' : number_format( (float) $v, 2, '.', "'" );
@@ -588,7 +599,9 @@ th{text-align:right;font-size:12px;color:#555;font-weight:600;padding:4px}th:fir
 <?php endif; ?>
 
 <h2>Zusatzangaben</h2>
-<table><tr><td>Aktive Mitglieder (Stand heute)</td><td class="r"><?php echo (int) $aktiv; ?></td></tr>
+<table><tr><td>Aktive Mitglieder <?php echo (int) $jahr; ?></td><td class="r"><?php echo (int) $aktiv; ?></td></tr>
+<tr><td>Mitgliederbeiträge <?php echo (int) $jahr; ?> erwartet</td><td class="r"><?php echo esc_html( $z( $soll ) ); ?></td></tr>
+<tr><td>Mitgliederbeiträge <?php echo (int) $jahr; ?> bezahlt (Stand heute)</td><td class="r"><?php echo esc_html( $z( $ist ) ); ?></td></tr>
 <tr><td>Offene Forderungen gegenüber Mitgliedern per 31.12.<?php echo (int) $jahr; ?></td><td class="r"><?php echo esc_html( $z( $r['offen'] ) ); ?></td></tr></table>
 <p class="info">Mitgliederbeiträge und Zahlungen von Mitgliedern sind nach Zahlungsdatum erfasst. Erstellt am <?php echo esc_html( wp_date( 'd.m.Y' ) ); ?>.</p>
 

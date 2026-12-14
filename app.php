@@ -13,9 +13,81 @@ class HKL_App {
 		add_action( 'template_redirect', array( __CLASS__, 'ausliefern' ), 0 );
 	}
 
+	/**
+	 * App-Symbole in exakter Grösse (Chrome installiert nur mit Symbolen von mindestens 144 px,
+	 * deren Grösse stimmt). Quelle: Logo des Themes, sonst Website-Icon, sonst HKL-Ersatzsymbol.
+	 * Erzeugt einmal quadratische PNGs auf weissem Grund unter uploads/hkl-app/.
+	 */
+	private static function quelle() {
+		foreach ( array( (int) get_theme_mod( 'custom_logo' ), (int) get_option( 'site_logo' ), (int) get_option( 'site_icon' ) ) as $id ) {
+			if ( ! $id ) {
+				continue;
+			}
+			$pfad = get_attached_file( $id );
+			if ( $pfad && is_readable( $pfad ) ) {
+				$gr = @getimagesize( $pfad ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+				if ( $gr && min( $gr[0], $gr[1] ) >= 144 ) {
+					return array( $id, $pfad );
+				}
+			}
+		}
+		return array( 0, '' );
+	}
+
+	public static function symbole() {
+		list( $id, $pfad ) = self::quelle();
+		$fertig = get_option( 'hkl_app_symbole' );
+		$up     = wp_get_upload_dir();
+		$dir    = trailingslashit( $up['basedir'] ) . 'hkl-app';
+		$url    = trailingslashit( $up['baseurl'] ) . 'hkl-app';
+		$schl   = $id . '-' . ( $pfad ? filemtime( $pfad ) : 0 ) . '-v2';
+		if ( is_array( $fertig ) && isset( $fertig['k'] ) && $fertig['k'] === $schl && file_exists( $dir . '/icon-512.png' ) ) {
+			return $fertig['u'];
+		}
+		$urls = array();
+		if ( $pfad && function_exists( 'imagecreatefromstring' ) ) {
+			$src = @imagecreatefromstring( file_get_contents( $pfad ) ); // phpcs:ignore
+			if ( $src ) {
+				wp_mkdir_p( $dir );
+				$sw = imagesx( $src );
+				$sh = imagesy( $src );
+				// Transparenz (GIF/PNG) auf weissen Grund legen.
+				$voll = imagecreatetruecolor( $sw, $sh );
+				imagefill( $voll, 0, 0, imagecolorallocate( $voll, 255, 255, 255 ) );
+				imagealphablending( $voll, true );
+				imagecopy( $voll, $src, 0, 0, 0, 0, $sw, $sh );
+				imagedestroy( $src );
+				$src = $voll;
+				foreach ( array( 180, 192, 512 ) as $px ) {
+					$im = imagecreatetruecolor( $px, $px );
+					imagefill( $im, 0, 0, imagecolorallocate( $im, 255, 255, 255 ) );
+					$rand = (int) round( $px * 0.08 );
+					$ziel = $px - 2 * $rand;
+					$f    = min( $ziel / $sw, $ziel / $sh );
+					$w    = (int) round( $sw * $f );
+					$h    = (int) round( $sh * $f );
+					imagecopyresampled( $im, $src, (int) ( ( $px - $w ) / 2 ), (int) ( ( $px - $h ) / 2 ), 0, 0, $w, $h, $sw, $sh );
+					imagepng( $im, $dir . '/icon-' . $px . '.png' );
+					imagedestroy( $im );
+					$urls[ $px ] = $url . '/icon-' . $px . '.png?v=' . substr( md5( $schl ), 0, 6 );
+				}
+				imagedestroy( $src );
+			}
+		}
+		if ( ! $urls ) {
+			$urls = array(
+				180 => plugins_url( 'assets/app-192.png', HKL_TRAININGS_FILE ),
+				192 => plugins_url( 'assets/app-192.png', HKL_TRAININGS_FILE ),
+				512 => plugins_url( 'assets/app-512.png', HKL_TRAININGS_FILE ),
+			);
+		}
+		update_option( 'hkl_app_symbole', array( 'k' => $schl, 'u' => $urls ), false );
+		return $urls;
+	}
+
 	private static function icon( $px ) {
-		$url = get_site_icon_url( $px );
-		return $url ? $url : plugins_url( 'assets/app-' . ( $px >= 512 ? 512 : 192 ) . '.png', HKL_TRAININGS_FILE );
+		$u = self::symbole();
+		return $px >= 512 ? $u[512] : ( $px <= 180 ? $u[180] : $u[192] );
 	}
 
 	private static function start_url() {
@@ -73,6 +145,9 @@ class HKL_App {
 
 	/** Knopf «App installieren» samt Anleitung für iPhone. Unsichtbar, wenn schon als App geöffnet. */
 	public static function knopf() {
+		if ( ! is_user_logged_in() ) {
+			return '';
+		}
 		$sw = esc_url( add_query_arg( 'hkl_sw', '1', home_url( '/' ) ) );
 		return '<button type="button" class="hm-app" id="hm-app" hidden>📲 App</button>'
 			. '<div class="hm-app-hilfe" id="hm-app-hilfe" hidden><div class="hm-app-box"><strong>Mitgliederbereich als App</strong>'

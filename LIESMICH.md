@@ -2,6 +2,20 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.10
+
+**App aufs Handy (repariert)**
+- Der Knopf «📲 App» erscheint nur noch, wenn man eingeloggt im Mitgliederbereich ist.
+- Bisher hat Chrome die Installation verweigert, weil das Website-Symbol nur 50 × 50 Pixel gross ist. Das Plugin erzeugt jetzt passende App-Symbole (180, 192 und 512 px) aus dem Vereinslogo. Auf Android öffnet der Knopf damit direkt den Dialog «App installieren», danach liegt das HKL-Symbol auf dem Startbildschirm.
+- iPhone: Apple lässt Webseiten keine Symbole selbst ablegen. Der Knopf zeigt dort die Anleitung «Teilen › Zum Home-Bildschirm».
+
+**«Mitglieder & Beiträge» neu gestaltet**
+- Oben: Jahr wählen und Jahresrechnung öffnen. Darunter vier Kennzahlen: Mitgliederbeiträge (bezahlt von erwartet, mit Balken), Mitglieder (aktiv, pausiert, ehemalig), Überfällig und Ergebnis.
+- Reiter: Mitglieder · Überfällig · Einnahmen & Ausgaben · Posten erfassen · Einstellungen.
+- Mitgliederliste wie in «Finanzen»: pro Jahr gruppiert nach Aktiv, Pausiert/inaktiv, Ehemalig, mit den Spalten Erwartet, Bezahlt und Offen total.
+- **Status pro Jahr:** Beim Mitglied für das gewählte Jahr Aktiv, Pausiert, Ehemalig oder Kein Mitglied wählen. Der Status gilt ab diesem Jahr, bis er wieder geändert wird; frühere Jahre bleiben unverändert. Nur aktive Mitglieder erhalten Beitragsrechnungen.
+- Die Jahresrechnung zeigt zusätzlich die erwarteten und die bezahlten Mitgliederbeiträge des Jahres.
+
 ## Neu in Version 2.9: Kassier, Raten und Jahresrechnung
 
 **Rolle «Kassier»**
@@ -196,4 +210,4 @@ Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
 - Wird ein Training gelöscht, werden seine Anmeldungen mitgelöscht. Wird ein Benutzer gelöscht, ebenso.
 - Die Daten liegen in der Tabelle `wp_hkl_anmeldungen` (Präfix je nach Installation). Beim Deaktivieren bleibt alles erhalten.
 - Datum und Monatsnamen sind fix auf Deutsch, unabhängig von der Spracheinstellung.
-- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.9.1). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
+- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.10.0). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
