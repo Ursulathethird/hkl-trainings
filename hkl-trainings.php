@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HKL Trainings
  * Description: Öffentlicher Trainingskalender mit Anmeldung für Mitglieder und Anzeige des Ausrüstungsstatus (Historische Kampfkunst Luzern).
- * Version:     2.8.4
+ * Version:     2.8.5
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author:      Historische Kampfkunst Luzern
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class HKL_Trainings {
 
-	const VERSION   = '2.8.4';
+	const VERSION   = '2.8.5';
 	const CPT       = 'hkl_training';
 	const CAP       = 'hkl_anmelden';
 	const ROLE      = 'hkl_mitglied';
@@ -1029,6 +1029,7 @@ final class HKL_Trainings {
 .hkl-kalender .hkl-gast-neu{flex-basis:100%;margin-top:4px}
 .hkl-kalender .hkl-gast-neu summary{cursor:pointer;font-weight:600;color:#1565c0!important;font-size:.92em}
 .hkl-kalender .hkl-gast-neu form{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.hkl-kalender .hkl-gast-neu select{padding:5px 8px;border:1px solid #bbb;border-radius:6px;background:#fff;color:#1f1f1f;max-width:100%}
 .hkl-kalender .hkl-gast-neu input[type=text]{padding:5px 8px;border:1px solid #bbb;border-radius:6px;background:#fff;color:#1f1f1f}
 .hkl-kalender form.hkl-gast-weg{display:inline;margin:0}
 .hkl-kalender form.hkl-gast-weg button{padding:0 7px!important;font-size:.8em!important;background:#fff!important;color:#c62828!important;border:1px solid #c62828!important}
@@ -1046,6 +1047,9 @@ final class HKL_Trainings {
 			'termin_gespeichert'  => array( 'Der Termin wurde gespeichert.', false ),
 			'termin_abgesagt'     => array( 'Der Termin ist jetzt als abgesagt markiert.', false ),
 			'gast_ok'             => array( 'Der Gast ist eingetragen.', false ),
+			'vs_angemeldet'       => array( 'Das Mitglied ist angemeldet.', false ),
+			'vs_abgemeldet'       => array( 'Das Mitglied ist abgemeldet.', false ),
+			'vs_wer_fehlt'        => array( 'Bitte ein Mitglied auswählen.', true ),
 			'gast_entfernt'       => array( 'Der Gast wurde entfernt.', false ),
 			'gast_name_fehlt'     => array( 'Bitte einen Namen für den Gast eingeben.', true ),
 			'termin_aktiviert'    => array( 'Der Termin findet wieder statt.', false ),
@@ -1410,7 +1414,7 @@ final class HKL_Trainings {
 				$html .= '<details class="hkl-teiln"><summary>Wer kommt? (' . ( count( $rows ) + count( $gaeste ) ) . ')</summary><ul>';
 				foreach ( $rows as $r ) {
 					$u     = get_userdata( (int) $r->user_id );
-					$html .= '<li>' . self::icon_svg( $r->ausruestung ) . ' ' . esc_html( $u ? $u->display_name : 'Gelöschter Benutzer' ) . '</li>';
+					$html .= '<li>' . self::icon_svg( $r->ausruestung ) . ' ' . esc_html( $u ? $u->display_name : 'Gelöschter Benutzer' ) . HKL_Verwaltung::mitglied_abmelden_knopf( $id, (int) $r->user_id, $u ? $u->display_name : 'Mitglied' ) . '</li>';
 				}
 				foreach ( $gaeste as $g ) {
 					$ik    = self::gast_icon( $g );

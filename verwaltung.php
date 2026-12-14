@@ -16,6 +16,55 @@ final class HKL_Verwaltung {
 		add_action( 'admin_post_hkl_termin_speichern', array( __CLASS__, 'handle_speichern' ) );
 		add_action( 'admin_post_hkl_termin_aktion', array( __CLASS__, 'handle_aktion' ) );
 		add_action( 'admin_post_hkl_gast', array( __CLASS__, 'handle_gast' ) );
+		add_action( 'admin_post_hkl_vs_teilnahme', array( __CLASS__, 'handle_teilnahme' ) );
+	}
+
+	/** Vorstand meldet ein Mitglied an oder ab. */
+	public static function handle_teilnahme() {
+		global $wpdb;
+		$id = isset( $_POST['termin_id'] ) ? (int) $_POST['termin_id'] : 0;
+		if ( ! self::darf() || ! $id || HKL_Trainings::CPT !== get_post_type( $id ) || ! current_user_can( 'edit_post', $id ) ) {
+			wp_die( 'Keine Berechtigung.' );
+		}
+		check_admin_referer( 'hkl_vs_teiln_' . $id );
+		$uid = isset( $_POST['user_id'] ) ? (int) $_POST['user_id'] : 0;
+		$t   = HKL_Trainings::table();
+		if ( isset( $_POST['was'] ) && 'abmelden' === $_POST['was'] ) {
+			$wpdb->delete( $t, array( 'training_id' => $id, 'user_id' => $uid ), array( '%d', '%d' ) ); // phpcs:ignore WordPress.DB
+			self::zurueck( 'vs_abgemeldet', 0, 'hkl-t-' . $id );
+		}
+		$m = HKL_Trainings::get_meta( $id );
+		if ( $m['abgesagt'] ) {
+			self::zurueck( 'geschlossen', 0, 'hkl-t-' . $id );
+		}
+		$u = $uid ? get_userdata( $uid ) : false;
+		if ( ! $u || ! user_can( $u, HKL_Trainings::CAP ) ) {
+			self::zurueck( 'vs_wer_fehlt', 0, 'hkl-t-' . $id );
+		}
+		$status = isset( $_POST['ausruestung'] ) ? sanitize_key( $_POST['ausruestung'] ) : '';
+		if ( ! isset( HKL_Trainings::stati()[ $status ] ) ) {
+			$status = HKL_Trainings::user_status( $uid );
+		}
+		if ( ! $status ) {
+			$status = 'keine';
+		}
+		$da = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t} WHERE training_id = %d AND user_id = %d", $id, $uid ) ); // phpcs:ignore WordPress.DB
+		if ( $da ) {
+			$wpdb->update( $t, array( 'ausruestung' => $status ), array( 'id' => (int) $da ), array( '%s' ), array( '%d' ) ); // phpcs:ignore WordPress.DB
+		} else {
+			$wpdb->insert( $t, array( 'training_id' => $id, 'user_id' => $uid, 'ausruestung' => $status, 'created_at' => current_time( 'mysql' ) ), array( '%d', '%d', '%s', '%s' ) ); // phpcs:ignore WordPress.DB
+		}
+		self::zurueck( 'vs_angemeldet', 0, 'hkl-t-' . $id );
+	}
+
+	/** ✕ in «Wer kommt?»: Vorstand meldet ein Mitglied ab. */
+	public static function mitglied_abmelden_knopf( $id, $uid, $name ) {
+		if ( ! self::darf() || ! current_user_can( 'edit_post', $id ) ) {
+			return '';
+		}
+		return ' <form class="hkl-gast-weg" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" onsubmit="return confirm(\'' . esc_js( $name . ' von diesem Training abmelden?' ) . '\')">'
+			. '<input type="hidden" name="action" value="hkl_vs_teilnahme"><input type="hidden" name="termin_id" value="' . (int) $id . '"><input type="hidden" name="user_id" value="' . (int) $uid . '"><input type="hidden" name="was" value="abmelden">'
+			. wp_nonce_field( 'hkl_vs_teiln_' . $id, '_wpnonce', true, false ) . '<button type="submit" title="Abmelden">✕</button></form>';
 	}
 
 	/** Vorstand erfasst oder entfernt einen Gast (Schnuppertraining / Besuch). */
@@ -299,6 +348,31 @@ final class HKL_Verwaltung {
 			$arten = '';
 			foreach ( HKL_Trainings::gast_optionen() as $k => $o ) {
 				$arten .= '<option value="' . esc_attr( $k ) . '">' . esc_html( $o[2] ) . '</option>';
+			}
+			static $mitglieder = null;
+			if ( null === $mitglieder ) {
+				$mitglieder = get_users( array( 'capability' => HKL_Trainings::CAP, 'orderby' => 'display_name', 'order' => 'ASC', 'fields' => array( 'ID', 'display_name' ) ) );
+			}
+			$schon = array();
+			foreach ( HKL_Trainings::registrations_for( $id ) as $r ) {
+				$schon[ (int) $r->user_id ] = true;
+			}
+			$wer = '';
+			foreach ( $mitglieder as $u ) {
+				if ( ! isset( $schon[ (int) $u->ID ] ) ) {
+					$wer .= '<option value="' . (int) $u->ID . '">' . esc_html( $u->display_name ) . '</option>';
+				}
+			}
+			$ausr = '<option value="">Ausrüstung wie im Profil</option>';
+			foreach ( HKL_Trainings::stati() as $k => $st ) {
+				$ausr .= '<option value="' . esc_attr( $k ) . '">' . esc_html( $st['kurz'] ) . '</option>';
+			}
+			if ( $wer ) {
+				$html .= '<details class="hkl-gast-neu"><summary>➕ Mitglied anmelden</summary><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">'
+					. '<input type="hidden" name="action" value="hkl_vs_teilnahme"><input type="hidden" name="termin_id" value="' . (int) $id . '"><input type="hidden" name="was" value="anmelden">' . wp_nonce_field( 'hkl_vs_teiln_' . $id, '_wpnonce', true, false )
+					. '<select name="user_id" aria-label="Mitglied" required><option value="">Mitglied wählen …</option>' . $wer . '</select>'
+					. '<select name="ausruestung" aria-label="Ausrüstung">' . $ausr . '</select>'
+					. '<button type="submit">Anmelden</button></form></details>';
 			}
 			$html .= '<details class="hkl-gast-neu"><summary>➕ Gast hinzufügen</summary><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">'
 				. '<input type="hidden" name="action" value="hkl_gast"><input type="hidden" name="termin_id" value="' . (int) $id . '">' . wp_nonce_field( 'hkl_gast_' . $id, '_wpnonce', true, false )
