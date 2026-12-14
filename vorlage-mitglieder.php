@@ -21,6 +21,7 @@ $hkl_konto      = HKL_Konto::seite_url();
 <meta name="robots" content="noindex, nofollow">
 <title><?php echo esc_html( ( is_user_logged_in() && (int) $hkl_aktuell === (int) get_option( HKL_Konto::OPT_SEITE ) ? 'Mein Konto' : wp_strip_all_tags( get_the_title( $hkl_aktuell ) ) ) . ' – ' . get_bloginfo( 'name' ) ); ?></title>
 <?php if ( $hkl_icon ) : ?><link rel="icon" href="<?php echo esc_url( $hkl_icon ); ?>"><?php endif; ?>
+<?php echo HKL_App::head(); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 <style>
 html{background:#eef0f3}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:16px;line-height:1.5;color:#1f1f1f;background:#eef0f3;-webkit-text-size-adjust:100%}
@@ -57,6 +58,7 @@ a{color:#1565c0}
 .hm-fuss{max-width:1040px;margin:0 auto;padding:0 16px 30px;font-size:.85em;color:#667}
 .hm-fuss a{color:#667}
 @media(max-width:640px){.hm-web{display:none}.hm-logout{margin-left:auto}.hm-haupt{padding:14px 10px 30px}.hm-inhalt{padding:16px 12px 20px;border-radius:10px}.hm-titel{font-size:1.3em}.hm-marke small{display:none}}
+<?php echo HKL_App::css(); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 </style>
 </head>
 <body class="hkl-mitglieder-layout<?php echo false !== strpos( (string) get_post_field( 'post_content', $hkl_aktuell ), '[hkl_kalender' ) ? ' hm-breit' : ''; ?>">
@@ -66,6 +68,7 @@ a{color:#1565c0}
 			<?php if ( $hkl_icon ) : ?><img src="<?php echo esc_url( $hkl_icon ); ?>" alt=""><?php endif; ?>
 			<span><?php bloginfo( 'name' ); ?><small>Mitgliederbereich</small></span>
 		</a>
+		<?php echo HKL_App::knopf(); // phpcs:ignore WordPress.Security.EscapeOutput ?>
 		<?php if ( is_user_logged_in() ) : ?>
 			<a class="hm-logout" href="<?php echo esc_url( wp_logout_url( home_url( '/' ) ) ); ?>">Abmelden</a>
 		<?php endif; ?>
