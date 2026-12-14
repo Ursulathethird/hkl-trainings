@@ -1,0 +1,254 @@
+<?php
+/**
+ * Terminverwaltung im Frontend: Der Vorstand erfasst, bearbeitet, sagt ab und löscht Termine
+ * direkt im Kalender ([hkl_kalender]), ohne ins WordPress-Backend zu wechseln.
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class HKL_Verwaltung {
+
+	const MAX_SERIE = 120;
+
+	public static function init() {
+		add_action( 'admin_post_hkl_termin_speichern', array( __CLASS__, 'handle_speichern' ) );
+		add_action( 'admin_post_hkl_termin_aktion', array( __CLASS__, 'handle_aktion' ) );
+	}
+
+	public static function darf() {
+		return is_user_logged_in() && current_user_can( 'edit_hkl_trainings' );
+	}
+
+	private static function zurueck( $msg, $n = 0, $anker = 'hkl-kalender' ) {
+		$ziel = wp_get_referer();
+		$ziel = $ziel ? $ziel : home_url( '/' );
+		$ziel = remove_query_arg( array( 'hkl_msg', 'hkl_n', 'hkl_bearbeiten' ), $ziel );
+		$args = array( 'hkl_msg' => $msg );
+		if ( $n ) {
+			$args['hkl_n'] = (int) $n;
+		}
+		wp_safe_redirect( add_query_arg( $args, $ziel ) . '#' . $anker );
+		exit;
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * Speichern (neu, Serie oder bearbeiten)
+	 * ------------------------------------------------------------------ */
+
+	public static function handle_speichern() {
+		check_admin_referer( 'hkl_termin_speichern' );
+		if ( ! self::darf() ) {
+			self::zurueck( 'keinrecht' );
+		}
+		$p    = wp_unslash( $_POST ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$id   = isset( $p['termin_id'] ) ? (int) $p['termin_id'] : 0;
+		$typ  = ( isset( $p['typ'] ) && 'event' === $p['typ'] ) ? 'event' : 'training';
+		$titel = sanitize_text_field( isset( $p['titel'] ) ? $p['titel'] : '' );
+		if ( '' === $titel ) {
+			$titel = 'event' === $typ ? 'Event' : 'Training';
+		}
+		$daten = array(
+			'datum'    => isset( $p['datum'] ) ? (string) $p['datum'] : '',
+			'beginn'   => isset( $p['beginn'] ) ? (string) $p['beginn'] : '',
+			'ende'     => isset( $p['ende'] ) ? (string) $p['ende'] : '',
+			'ort'      => isset( $p['ort'] ) ? (string) $p['ort'] : '',
+			'hinweis'  => isset( $p['hinweis'] ) ? (string) $p['hinweis'] : '',
+			'abgesagt' => false,
+			'typ'      => $typ,
+			'link'     => 'event' === $typ && isset( $p['link'] ) ? (string) $p['link'] : '',
+			'bis'      => 'event' === $typ && isset( $p['bis'] ) ? (string) $p['bis'] : '',
+			'halle'    => isset( $p['halle'] ) ? (int) $p['halle'] : 0,
+		);
+		// Neue Turnhalle direkt aus dem Formular anlegen.
+		if ( isset( $p['halle'] ) && 'neu' === $p['halle'] && current_user_can( HKL_Trainings::CAP_VERW ) ) {
+			$name = sanitize_text_field( isset( $p['halle_name'] ) ? $p['halle_name'] : '' );
+			if ( '' !== $name ) {
+				$t = term_exists( $name, HKL_Trainings::TAX );
+				$t = $t ? $t : wp_insert_term( $name, HKL_Trainings::TAX );
+				if ( ! is_wp_error( $t ) ) {
+					$tid   = (int) $t['term_id'];
+					$farbe = sanitize_hex_color( isset( $p['halle_farbe'] ) ? $p['halle_farbe'] : '' );
+					update_term_meta( $tid, 'hkl_farbe', $farbe ? $farbe : HKL_Trainings::FARBE_STD );
+					update_term_meta( $tid, 'hkl_adresse', sanitize_text_field( isset( $p['halle_adresse'] ) ? $p['halle_adresse'] : '' ) );
+					$daten['halle'] = $tid;
+				}
+			}
+		}
+		$start = DateTimeImmutable::createFromFormat( '!Y-m-d', $daten['datum'], wp_timezone() );
+		if ( ! $start ) {
+			self::zurueck( 'termin_fehler', 0, 'hkl-erfassen' );
+		}
+
+		// Bearbeiten eines bestehenden Termins.
+		if ( $id ) {
+			if ( HKL_Trainings::CPT !== get_post_type( $id ) || ! current_user_can( 'edit_post', $id ) ) {
+				self::zurueck( 'keinrecht' );
+			}
+			$daten['abgesagt'] = HKL_Trainings::get_meta( $id )['abgesagt'];
+			wp_update_post( array( 'ID' => $id, 'post_title' => $titel ) );
+			HKL_Trainings::save_meta( $id, $daten );
+			self::zurueck( 'termin_gespeichert' );
+		}
+
+		// Neu: einmalig oder als Serie.
+		$wdh      = isset( $p['wiederholung'] ) ? sanitize_key( $p['wiederholung'] ) : 'keine';
+		$schritt  = array( 'woechentlich' => 7, 'zweiwoechentlich' => 14 );
+		$daten_liste = array( $start );
+		if ( 'training' === $typ && isset( $schritt[ $wdh ] ) ) {
+			$bis = DateTimeImmutable::createFromFormat( '!Y-m-d', isset( $p['wdh_bis'] ) ? (string) $p['wdh_bis'] : '', wp_timezone() );
+			$max = $start->modify( '+1 year' );
+			if ( ! $bis || $bis < $start ) {
+				self::zurueck( 'termin_fehler_serie', 0, 'hkl-erfassen' );
+			}
+			$bis = $bis > $max ? $max : $bis;
+			for ( $d = $start->modify( '+' . $schritt[ $wdh ] . ' days' ); $d <= $bis && count( $daten_liste ) < self::MAX_SERIE; $d = $d->modify( '+' . $schritt[ $wdh ] . ' days' ) ) {
+				$daten_liste[] = $d;
+			}
+		}
+		$n = 0;
+		foreach ( $daten_liste as $d ) {
+			$neu = wp_insert_post(
+				array(
+					'post_type'   => HKL_Trainings::CPT,
+					'post_status' => current_user_can( 'publish_hkl_trainings' ) ? 'publish' : 'pending',
+					'post_title'  => $titel,
+				)
+			);
+			if ( $neu && ! is_wp_error( $neu ) ) {
+				$daten['datum'] = $d->format( 'Y-m-d' );
+				HKL_Trainings::save_meta( $neu, $daten );
+				$n++;
+			}
+		}
+		self::zurueck( 'termin_erstellt', $n );
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * Absagen / Reaktivieren / Löschen
+	 * ------------------------------------------------------------------ */
+
+	public static function handle_aktion() {
+		$id = isset( $_POST['termin_id'] ) ? (int) $_POST['termin_id'] : 0;
+		check_admin_referer( 'hkl_termin_aktion_' . $id );
+		if ( ! self::darf() || HKL_Trainings::CPT !== get_post_type( $id ) || ! current_user_can( 'edit_post', $id ) ) {
+			self::zurueck( 'keinrecht' );
+		}
+		$was = isset( $_POST['was'] ) ? sanitize_key( $_POST['was'] ) : '';
+		if ( 'absagen' === $was ) {
+			update_post_meta( $id, '_hkl_abgesagt', '1' );
+			self::zurueck( 'termin_abgesagt' );
+		}
+		if ( 'reaktivieren' === $was ) {
+			update_post_meta( $id, '_hkl_abgesagt', '' );
+			self::zurueck( 'termin_aktiviert' );
+		}
+		if ( 'loeschen' === $was && current_user_can( 'delete_post', $id ) ) {
+			wp_trash_post( $id );
+			self::zurueck( 'termin_geloescht' );
+		}
+		self::zurueck( 'keinrecht' );
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * Darstellung
+	 * ------------------------------------------------------------------ */
+
+	public static function styles() {
+		return '<style>
+.hkl-verwaltung{border:1px dashed #9e9e9e;border-radius:8px;padding:10px 14px;margin:0 0 1.2em;background:#fafafa}
+.hkl-verwaltung summary{cursor:pointer;font-weight:700}
+.hkl-erfassen-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 16px;margin-top:12px}
+.hkl-erfassen-form label{display:flex;flex-direction:column;font-size:.9em;gap:3px}
+.hkl-erfassen-form .hkl-voll{grid-column:1/-1}
+.hkl-erfassen-form input,.hkl-erfassen-form select{padding:6px;font-size:1em;max-width:100%}
+.hkl-erfassen-form .hkl-reihe{display:flex;gap:8px;align-items:center}
+.hkl-erfassen-form fieldset{border:0;padding:0;margin:0;display:flex;gap:16px;flex-wrap:wrap}
+.hkl-erfassen-form fieldset label{flex-direction:row;align-items:center;font-size:1em}
+.hkl-erfassen-form button{padding:8px 16px;font-weight:600}
+.hkl-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px dashed #ddd;font-size:.9em}
+.hkl-tools form{display:inline}
+.hkl-tools details{flex-basis:100%}
+.hkl-tools ul{margin:.4em 0 0 1.2em;padding:0}
+</style>';
+	}
+
+	/** Formular «Termin erfassen» bzw. «Termin bearbeiten» (oberhalb des Kalenders). */
+	public static function panel() {
+		if ( ! self::darf() ) {
+			return '';
+		}
+		$edit_id = isset( $_GET['hkl_bearbeiten'] ) ? (int) $_GET['hkl_bearbeiten'] : 0; // phpcs:ignore WordPress.Security.NonceVerification
+		if ( $edit_id && ( HKL_Trainings::CPT !== get_post_type( $edit_id ) || ! current_user_can( 'edit_post', $edit_id ) ) ) {
+			$edit_id = 0;
+		}
+		$m     = $edit_id ? HKL_Trainings::get_meta( $edit_id ) : array( 'typ' => 'training', 'datum' => '', 'beginn' => '', 'ende' => '', 'ort' => '', 'hinweis' => '', 'link' => '', 'bis' => '' );
+		$h     = $edit_id ? HKL_Trainings::halle( $edit_id ) : null;
+		$titel = $edit_id ? get_the_title( $edit_id ) : '';
+
+		$html  = self::styles();
+		$html .= '<details class="hkl-verwaltung" id="hkl-erfassen"' . ( $edit_id ? ' open' : '' ) . '>';
+		$html .= '<summary>' . ( $edit_id ? '✏️ Termin bearbeiten' : '➕ Termin erfassen (Vorstand)' ) . '</summary>';
+		$html .= '<form class="hkl-erfassen-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		$html .= '<input type="hidden" name="action" value="hkl_termin_speichern"><input type="hidden" name="termin_id" value="' . (int) $edit_id . '">';
+		$html .= wp_nonce_field( 'hkl_termin_speichern', '_wpnonce', true, false );
+
+		$html .= '<fieldset class="hkl-voll"><label><input type="radio" name="typ" value="training"' . checked( $m['typ'], 'training', false ) . '> Training</label>';
+		$html .= '<label><input type="radio" name="typ" value="event"' . checked( $m['typ'], 'event', false ) . '> Event / Turnier</label></fieldset>';
+
+		$html .= '<label>Titel<input type="text" name="titel" value="' . esc_attr( $titel ) . '" placeholder="z.B. Langschwert, Swiss Open"></label>';
+		$html .= '<label>Datum<input type="date" name="datum" value="' . esc_attr( $m['datum'] ) . '" required></label>';
+		$html .= '<label>Zeit<span class="hkl-reihe"><input type="time" name="beginn" value="' . esc_attr( $m['beginn'] ) . '"> bis <input type="time" name="ende" value="' . esc_attr( $m['ende'] ) . '"></span></label>';
+		$html .= '<label>Turnhalle' . HKL_Trainings::hallen_select( 'halle', $h ? $h->term_id : 0 ) . '</label>';
+		$html .= '<label data-hkl-halle-neu>Name der neuen Turnhalle<input type="text" name="halle_name" placeholder="z.B. Turnhalle Tribschen"></label>';
+		$html .= '<label data-hkl-halle-neu>Adresse<input type="text" name="halle_adresse" placeholder="Strasse, PLZ Ort"></label>';
+		$html .= '<label data-hkl-halle-neu>Farbe im Kalender<input type="color" name="halle_farbe" value="#1565c0" style="height:38px"></label>';
+		$html .= '<label>Anderer Ort<input type="text" name="ort" value="' . esc_attr( $m['ort'] ) . '" placeholder="falls keine Turnhalle"></label>';
+
+		if ( ! $edit_id ) {
+			$html .= '<label data-hkl-nur="training">Wiederholen<select name="wiederholung">'
+				. '<option value="keine">Nein, einmalig</option>'
+				. '<option value="woechentlich">Jede Woche</option>'
+				. '<option value="zweiwoechentlich">Alle 2 Wochen</option></select></label>';
+			$html .= '<label data-hkl-nur="training">Wiederholen bis<input type="date" name="wdh_bis"></label>';
+		}
+
+		$html .= '<label data-hkl-nur="event">Letzter Tag (mehrtägig)<input type="date" name="bis" value="' . esc_attr( $m['bis'] ) . '"></label>';
+		$html .= '<label data-hkl-nur="event">Website Veranstalter<input type="url" name="link" value="' . esc_attr( $m['link'] ) . '" placeholder="https://…"></label>';
+		$html .= '<label class="hkl-voll">Hinweis (öffentlich)<input type="text" name="hinweis" value="' . esc_attr( $m['hinweis'] ) . '" placeholder="z.B. Schwerpunkt Ringen, Anmeldung beim Veranstalter bis …"></label>';
+		$html .= '<div class="hkl-voll"><button type="submit">' . ( $edit_id ? 'Änderungen speichern' : 'Termin speichern' ) . '</button>';
+		if ( $edit_id ) {
+			$html .= ' <a href="' . esc_url( remove_query_arg( 'hkl_bearbeiten' ) ) . '#hkl-kalender">Abbrechen</a>';
+		}
+		if ( current_user_can( HKL_Trainings::CAP_VERW ) ) {
+			$html .= ' · <a href="' . esc_url( admin_url( 'edit-tags.php?taxonomy=' . HKL_Trainings::TAX . '&post_type=' . HKL_Trainings::CPT ) ) . '">Turnhallen verwalten</a>';
+		}
+		$html .= '</div></form></details>';
+
+		// Felder je nach Art ein-/ausblenden.
+		$html .= '<script>(function(){var f=document.querySelector("#hkl-erfassen form");if(!f)return;function u(){var t=(f.querySelector("input[name=typ]:checked")||{}).value||"training";f.querySelectorAll("[data-hkl-nur]").forEach(function(e){e.style.display=e.getAttribute("data-hkl-nur")===t?"":"none";});var h=f.querySelector("select[name=halle]"),n=h&&h.value==="neu";f.querySelectorAll("[data-hkl-halle-neu]").forEach(function(e){e.style.display=n?"":"none";});}f.addEventListener("change",u);u();})();</script>';
+		return $html;
+	}
+
+	/** Werkzeuge pro Termin (Bearbeiten, Absagen, Löschen, Teilnehmende). */
+	public static function card_tools( $id ) {
+		if ( ! self::darf() || ! current_user_can( 'edit_post', $id ) ) {
+			return '';
+		}
+		$m     = HKL_Trainings::get_meta( $id );
+		$nonce = wp_nonce_field( 'hkl_termin_aktion_' . $id, '_wpnonce', true, false );
+		$form  = function ( $was, $label, $confirm = '' ) use ( $id, $nonce ) {
+			return '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"' . ( $confirm ? ' onsubmit="return confirm(\'' . esc_js( $confirm ) . '\')"' : '' ) . '>'
+				. '<input type="hidden" name="action" value="hkl_termin_aktion"><input type="hidden" name="termin_id" value="' . (int) $id . '">'
+				. $nonce . '<button type="submit" name="was" value="' . esc_attr( $was ) . '">' . esc_html( $label ) . '</button></form>';
+		};
+		$html  = '<div class="hkl-tools"><strong>Vorstand:</strong>';
+		$html .= '<a href="' . esc_url( add_query_arg( 'hkl_bearbeiten', $id ) ) . '#hkl-erfassen">Bearbeiten</a>';
+		$html .= $m['abgesagt'] ? $form( 'reaktivieren', 'Wieder ansetzen' ) : $form( 'absagen', 'Absagen', 'Diesen Termin absagen? Er erscheint dann durchgestrichen im Kalender, und niemand kann sich mehr anmelden.' );
+		if ( current_user_can( 'delete_post', $id ) ) {
+			$html .= $form( 'loeschen', 'Löschen', 'Diesen Termin wirklich löschen?' );
+		}
+		return $html . '</div>';
+	}
+}

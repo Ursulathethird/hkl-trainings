@@ -1,0 +1,144 @@
+# HKL Trainings – Trainingskalender mit Anmeldung
+
+Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
+
+## Automatische Updates (ab 2.6.1)
+
+Das Plugin holt neue Versionen selbst von GitHub (Repository «hkl-trainings»). Unter Plugins erscheint dann «Neue Version verfügbar» wie bei jedem anderen Plugin. Klicke einmal bei «HKL Trainings» auf «Automatische Aktualisierungen aktivieren», dann installiert WordPress neue Versionen von selbst. Es werden nur Programmdateien geladen, keine Daten verschickt.
+
+## Neu in Version 2.6
+
+- **Termine absagen**: Vorstandsmitglieder klicken bei einem Termin auf «Absagen» (mit Rückfrage). Der Termin erscheint dann grau und durchgestrichen im Kalender, Icons und die Liste «Wer kommt?» verschwinden, und niemand kann sich mehr anmelden. Mit «Wieder ansetzen» lässt sich das rückgängig machen. Die Angemeldeten werden nicht automatisch benachrichtigt.
+- **Knöpfe mit mehr Kontrast**: Anmelden grün, Abmelden und Löschen rot umrandet, Absagen orange, Bearbeiten blau umrandet, Monatspfeile blau. Die Farben gelten unabhängig vom Theme.
+- **Mitglieder-Login immer im Menü**: Der Eintrag «Mitglieder-Login» bleibt auf der öffentlichen Website sichtbar. Wer schon eingeloggt ist, kommt damit direkt zum Trainingskalender im Mitgliederbereich.
+
+## Neu in Version 2.5
+
+- **Vorstands-Leiste in Bibliothek und Shop**: Vorstand und Administratoren sehen oben «➕ Dokument / Link erfassen» bzw. «➕ Artikel erfassen», dazu «Alle … verwalten», Rubriken bzw. Hinweistext. Bei jedem Eintrag steht «✏️ bearbeiten». Mitglieder sehen davon nichts.
+- **«Dashboard ↗»** im Mitglieder-Menü (nur Vorstand und Administratoren) führt direkt ins WordPress-Dashboard.
+
+## Neu in Version 2.4
+
+- **Icons direkt im Kalender**: Jedes Kalenderkästchen zeigt die Ausrüstung der Angemeldeten als Icons (pro Ausrüstungsart ein Icon mit Anzahl davor, z.B. «2×», immer in der Reihenfolge Vollmontur, Maske + Handschuhe, Leihausrüstung).
+- **Info-Knopf «ⓘ Info»** über dem Kalender: Popup mit Turnhallen-Farben (mit Adresse), Ausrüstungs-Icons und, im Mitgliederbereich, der Anleitung zur Ein-Klick-Anmeldung.
+- **Neue Icons** im einheitlichen Stil: weisses Objekt im farbigen Kreis – Brustharnisch (grün, nach deiner Vorlage), Fechtmaske (gelb), Kleiderbügel (rot).
+
+## Neu in Version 2.3
+
+- **Nach dem Login** landet man direkt im Kalender «Trainings & Anmeldung».
+- **Ein-Klick-Anmeldung**: Im Monatsraster ein Training anklicken = sofort angemeldet mit der eigenen Standardausrüstung. Angemeldete Trainings tragen einen grünen Haken. Ein Klick auf ein angemeldetes Training öffnet die Details (andere Ausrüstung für diesen Tag oder Abmelden). Ohne festgelegte Standardausrüstung führt der Klick zu den Details.
+- **Mein Konto** enthält nur noch: Standardausrüstung, E-Mail-Adresse ändern (mit Passwort bestätigen; offene Posten wandern mit, WordPress informiert die alte Adresse) und Passwort ändern.
+- **Roter Punkt** beim Menüpunkt «Zahlungen», solange etwas offen ist.
+- **Shop**: Kein Platzhalter-Icon mehr bei Produkten ohne Bild. Mitglieder bestätigen mit «✓ Artikel erhalten», alternativ markiert der Vorstand «Als erhalten markieren». Erledigte und abgelehnte Anfragen stehen beim Vorstand unter «📜 Vergangene Transaktionen anzeigen», mit Betrag und Zahlungsstand.
+
+## Eigenes Layout für den Mitgliederbereich (ab 2.1)
+
+Alle Seiten «Nur für Mitglieder» und die Login-Seite erscheinen in einem eigenen, schlichten Layout ohne Kopf, Menü und Fuss des Themes. Oben steht der Vereinsname (mit Website-Icon, falls unter Design › Customizer gesetzt) und rechts ein gut sichtbarer Knopf **Abmelden**. Darunter liegt ein eigenes Menü nur mit den Mitgliederbereichen: Trainings, Zahlungen, Bibliothek, Shop, für den Vorstand «Mitglieder & Beiträge», weitere eigene Mitgliederseiten und Mein Konto. Auf dem Handy lässt sich das Menü seitlich wischen. Die öffentliche Website bleibt unverändert. Abschalten lässt sich das Layout unter **Einstellungen › Allgemein › Mitgliederbereich**.
+
+## Neu in Version 2.0
+
+- **Zwei Kalender**: Die öffentliche Seite (z.B. «Trainingszeiten», `[hkl_kalender]`) zeigt Termine und die Ausrüstungs-Icons, aber keine Namen, keine Anmeldeknöpfe und keinen Login-Link. Angemeldet wird im Mitgliederbereich auf der neuen Seite **«Trainings & Anmeldung»** (`/mitglieder-kalender/`, `[hkl_kalender bereich="mitglieder"]`). Dort ist auch «➕ Termin erfassen» für den Vorstand. Der Kalender nutzt die ganze Bildschirmbreite (bis 1400 px, auch wenn das Theme eine schmale Inhaltsspalte hat) und ist zentriert.
+- **Wer kommt?** Die Namen sieht nur, wer selbst für diesen Termin angemeldet ist, dazu der Vorstand.
+- **Login im Menü**: Besucher sehen im Hauptmenü «Mitglieder-Login» (wird automatisch ergänzt, falls er fehlt). Eingeloggte sehen auf der öffentlichen Website keinen Mitglieder-Reiter; Mitgliederseiten erscheinen nie im öffentlichen Menü.
+- **Neue Turnhalle** direkt beim Termin erfassen: Turnhalle «➕ Neue Turnhalle erfassen …» wählen, Name, Adresse und Farbe eintragen.
+- **Bibliothek** mit Suche, Anzahl Dokumente und eingeblendeter Vorschau («👁 Vorschau») für PDFs, Bilder und Google-Drive/Docs-Links.
+- **Shop mit Reservation**: Stückzahl pro Produkt, Mitglieder reservieren mit Menge, Grösse und Nachricht. Die Anfrage geht per E-Mail an schwertkampf.luzern@gmail.com (änderbar unter Shop › Hinweistext). Der Vorstand sieht die Anfragen oben im Shop: «Bestätigen» reduziert die Stückzahl und erstellt die Rechnung beim Mitglied (fällig in 30 Tagen), «Ablehnen» schliesst die Anfrage. Mitglieder sehen den Stand unter «Meine Anfragen». Es wird keine automatische Mail an das Mitglied geschickt.
+- **QR-Rechnung** pro offenem Posten unter «Meine Zahlungen» (Swiss QR, mit Drucken-Knopf). Einmalig unter **Zahlungen › QR-Rechnung** IBAN (oder QR-IBAN) und Vereinsadresse eintragen, vorher bleibt die Funktion ausgeblendet. Die Referenz (RF… bzw. QR-Referenz) erscheint auf dem Kontoauszug und zeigt, welcher Posten bezahlt wurde.
+- **Mitglieder & Beiträge**: Die Liste zeigt nur Name, Ermässigung und offenen Betrag. Kontakt und Posten erscheinen per Klick. Neu ist die Ermässigung in Prozent (z.B. 50%), und Bestellungen sind standardmässig in 30 Tagen fällig.
+
+## Was es kann
+
+- **Monatsansicht**: `[hkl_kalender]` zeigt jeweils einen ganzen Monat als Raster (Mo–So) mit ‹ › zum Blättern und «Heute». Jeder Termin erscheint als farbiges Kästchen (Farbe der Halle, Events violett). Ein Klick darauf springt zur Detailkarte unter dem Raster, wo sich Mitglieder anmelden. Eigene Anmeldungen sind umrandet, die Zahl im Kästchen zeigt (nur für Mitglieder) die Anzahl Angemeldeter. Auf dem Handy zeigt das Raster nur die Uhrzeiten. Die frühere Listenansicht gibt es weiterhin mit `[hkl_kalender ansicht="liste"]`.
+- **Öffentlicher Kalender** (Shortcode `[hkl_kalender]`): Termine mit Datum, Zeit, Ort, Hinweis und Ausrüstungs-Icons (nur Anzahlen). Ohne Icons: `[hkl_kalender icons_oeffentlich="nein"]`.
+- **Anmeldung für Mitglieder**: auf der Seite «Trainings & Anmeldung» im Mitgliederbereich. Pro Termin lässt sich die Ausrüstung für diesen Tag wählen, der eigene Standard ist vorausgewählt.
+- **Ausrüstungsstatus**: Jedes Mitglied legt seinen Standard fest
+  - weisser Brustharnisch im grünen Kreis: volle Schutzausrüstung
+  - weisse Fechtmaske im gelben Kreis: nur Maske und Handschuhe
+  - weisser Kleiderbügel im roten Kreis: keine Ausrüstung, braucht Leihausrüstung
+
+  Der Standard ist bei jeder Anmeldung vorausgewählt und lässt sich pro Training überschreiben (z.B. «diesmal brauche ich Leihhandschuhe»).
+- **Icons in der Anzahl der Anmeldungen**: 3 Leute mit Leihbedarf = 3 rote Icons. Ab 16 pro Kategorie wird auf «Icon + Zahl» verkürzt.
+- **Backend für den Vorstand**: Menüpunkt «Kalender» mit Liste (Datum, Art, Ort, Anmeldungen), Namensliste pro Termin, Absagen per Häkchen und «Serie erstellen» (z.B. jeden Donnerstag 19:30–21:30 von Januar bis Juni).
+- **Turnhallen mit Farbe**: Unter **Kalender › Turnhallen** jede Halle mit Farbe und Adresse erfassen. Trainings erhalten im Kalender einen farbigen Rand in der Farbe ihrer Halle, oben steht eine Farblegende.
+- **Events und Turniere**: Beim Termin «Art: Event / Turnier» wählen. Events sind violett markiert, können mehrtägig sein (Datum bis) und zeigen einen Link «Website des Veranstalters». Mitglieder können mit «Ich nehme teil» ihre Teilnahme angeben. Events werden 52 Wochen im Voraus angezeigt, Trainings 8 Wochen.
+
+- **Vereins-News** (Shortcode `[hkl_news]`): Der Vorstand schreibt unter **News › News schreiben** Mitteilungen. Pro News wählbar: 🔒 nur für eingeloggte Mitglieder (Standard) oder 🌐 öffentlich, plus 📌 «oben anheften». Besucher sehen nur öffentliche News. Es werden 5 News pro Seite angezeigt (`[hkl_news anzahl="10"]`), ältere sind über «Ältere News» erreichbar. Tipp: `[hkl_news anzahl="3"]` über `[hkl_kalender]` auf dieselbe Seite setzen.
+
+- **Termine direkt im Kalender verwalten (Vorstand)**: Eingeloggte Vorstandsmitglieder sehen oberhalb des Kalenders «➕ Termin erfassen». Dort erfassen sie Trainings oder Events. Ein Training kann man **jede Woche oder alle 2 Wochen bis zu einem Datum** wiederholen lassen (max. 1 Jahr), dann entstehen alle Termine auf einmal. Unter jedem Termin stehen für den Vorstand die Knöpfe «Bearbeiten», «Absagen» bzw. «Wieder ansetzen» und «Löschen» (landet im Papierkorb und lässt sich im Backend wiederherstellen), dazu die aufklappbare Liste der Teilnehmenden. Ins WordPress-Backend muss der Vorstand dafür nicht.
+
+- **Mitglieder-Login** (Shortcode `[hkl_login]`): Das Plugin legt die Seite «Mitglieder-Login» (Adresse `/login/`) automatisch an. Login mit E-Mail und Passwort im Design der Website, «Angemeldet bleiben» ist vorausgewählt, dazu «Passwort vergessen?». Nach 10 Fehlversuchen ist das Login für 15 Minuten gesperrt. Eingeloggte sehen dort «Mein Konto»: Link zum Kalender, Ausrüstung ändern, Passwort ändern, Abmelden. Alle Login-Links im Kalender und in den News führen auf diese Seite. Die Seite kannst du ins Menü aufnehmen.
+- **Keine öffentliche Registrierung**: Das Plugin schaltet die WordPress-Registrierung ab. Neue Konten entstehen nur über «Mitglieder einladen».
+
+## Beitritt über privaten Link
+
+Unter **Benutzer › Beitrittslink** steht ein geheimer Link (Seite «Beitritt», nirgends verlinkt, für Suchmaschinen gesperrt). Wer ihn hat, füllt aus: Vorname, Name, Adresse, Geburtsdatum, Telefon, freiwillig medizinische Hinweise, Notfallkontakt, E-Mail, Passwort und Ausrüstung. Die Teilnahmebedingungen (aus der Vorlage «Haftungsausschluss v3») müssen akzeptiert werden. Unter 18 braucht es den Namen und die Zustimmung einer erziehungsberechtigten Person, unter 14 ist kein Beitritt möglich.
+
+Danach ist die Person sofort Mitglied und eingeloggt. Du erhältst eine E-Mail mit den Angaben und dem Kontakt als vCard (Telefon im Format +41) zum Speichern und für die WhatsApp-Einladung. Medizinische Angaben und Notfallkontakt stehen nur im Benutzerprofil (für Administratoren), nicht in der Mail. Gespeichert wird, wann welche Fassung der Teilnahmebedingungen akzeptiert wurde.
+
+Auf derselben Seite: Link deaktivieren, neuen Link erzeugen (alter wird ungültig), Empfänger der Benachrichtigung ändern, Teilnahmebedingungen bearbeiten.
+
+Hinweis: Damit die Mail ankommt, muss WordPress E-Mails verschicken können (bei den meisten Hostern Standard, sonst ein SMTP-Plugin wie «WP Mail SMTP»).
+
+## Mitgliederbereich
+
+Beim Update legt das Plugin automatisch drei Seiten an, alle **nur für Mitglieder**: «Meine Zahlungen» (`/zahlungen/`), «Bibliothek» (`/bibliothek/`) und «Shop» (`/shop/`). Besucher werden zum Login geschickt und sehen die Seiten nicht im Menü. Auf der Login-Seite finden eingeloggte Mitglieder Kacheln zu allen Bereichen, inkl. offenem Betrag.
+
+- **Eigene Seiten schützen**: Beim Bearbeiten jeder Seite gibt es rechts das Feld «🔒 Nur für eingeloggte Mitglieder». Einzelne Abschnitte einer öffentlichen Seite: `[hkl_nur_mitglieder] … [/hkl_nur_mitglieder]`.
+- **Zahlungen**: Alltag läuft über «Mitglieder & Beiträge» (siehe unten). Im Backend-Menü «Zahlungen» gibt es zusätzlich den Import: Jahresbeiträge direkt aus dem Jahresblatt in «Finanzen» kopieren (Kopfzeile + Mitgliederzeilen), Bezeichnung «Jahresbeitrag 2027» und Fälligkeit im Formular angeben. Erkannt werden «E-mail», «Res Jahresbeitrag» und «Bezahlt» (Betrag; Teilzahlung = Restbetrag offen). Weitere Posten (Sammelbestellungen) mit den Spalten *E-Mail; Bezeichnung; Betrag; Fällig; Bezahlt; Referenz*. Ein Posten ist durch E-Mail + Bezeichnung eindeutig, ein erneuter Import aktualisiert ihn (z.B. nach dem Abgleich der Kontoauszüge). Einzelne Posten lassen sich auch per Klick auf bezahlt setzen. Mitglieder sehen nur ihre eigenen Posten, offene zuerst, mit Hinweistext zur Bezahlung (einstellbar).
+- **Bibliothek** (Menü «Bibliothek», Vorstand): Pro Eintrag Titel, Link oder hochgeladene Datei, optionale Beschreibung und Rubrik (z.B. Fechtbücher, Verein). Achtung: Hochgeladene Dateien sind über ihre direkte Adresse technisch erreichbar, auch ohne Login (die Adresse ist aber nirgends öffentlich verlinkt). Wirklich Vertrauliches besser nicht hochladen.
+- **Shop** (Menü «Shop», Vorstand): Pro Produkt Name, Beschreibung, Produktbild, Preis, Grössen und Verfügbarkeit (an Lager / auf Bestellung / nicht erhältlich). Kein Warenkorb, oben steht ein Hinweistext (Shop › Hinweistext).
+
+## Mitglieder & Beiträge (Vorstand) – ohne jährliche Handarbeit
+
+Die Seite **«Mitglieder & Beiträge»** (`/mitgliederverwaltung/`, auch als Kachel auf der Login-Seite) sehen nur Vorstand und Administratoren. Sie zeigt alle Mitglieder mit Telefon, E-Mail und offenem Betrag, mit Suchfeld und Filter «nur mit offenen Beträgen». Ein Klick auf ein Mitglied klappt seine Posten auf.
+
+- **Jahresbeiträge entstehen automatisch**: Am 1. Januar erhält jedes *aktive* Mitglied den Posten «Jahresbeitrag JJJJ» (Standard CHF 360, fällig 31.01.). Wer unter dem Jahr beitritt, erhält ihn sofort beim Beitritt, anteilig nach Tagen (z.B. Eintritt 14.10. = CHF 77). Pausierte, ausgetretene Mitglieder und solche mit Beitrag 0 erhalten keinen. Es muss nichts generiert werden, auch kein neues Sheet.
+- **Ermässigung dauerhaft**: Beim Mitglied «⚙️ Mitgliedschaft & Beitrag» öffnen, z.B. Jahresbeitrag 180 und Grund «Student» eintragen. Gilt ab sofort für jedes Jahr, der offene Beitrag des laufenden Jahres wird gleich angepasst.
+- **Ermässigung einmalig**: Beim Posten «Ändern / Erlassen»: neuen Betrag mit Notiz speichern oder «Ganz erlassen» (bleibt als erlassen dokumentiert).
+- **Bezahlt** per Klick, versehentlich? «Auf offen».
+- **Bestellungen**: Unten «Bestellung oder anderer Posten erfassen», Betrag pro Person, beliebig viele Mitglieder ankreuzen (Sammelbestellung).
+- **Status**: aktiv, pausiert (kein Beitrag), ausgetreten. Ehemalige sind ausgeblendet (Häkchen «Ehemalige zeigen»).
+- **Offene Beträge aus früheren Jahren** bleiben einfach stehen, bis sie bezahlt sind. Das Mitglied sieht unter «Meine Zahlungen» alles zusammen.
+- **Export**: «Alle Posten (CSV)» und «Mitgliederliste (CSV)», z.B. für die Revision oder als Ablage in Google Sheets (Datei › Importieren).
+- **Einstellungen** (unten auf der Seite): Standardbeitrag, Fälligkeit, anteilige Berechnung und «Automatik ab Jahr». Voreingestellt ist **2027**, das laufende Jahr 2026 wird also nicht automatisch erzeugt.
+
+**Einmalig: offene Beträge 2026 übernehmen.** Nach dem Einladungsimport im Januar im Backend unter **Zahlungen › Posten importieren** das Blatt 2026 aus «Finanzen» einfügen (Kopfzeile + Mitgliederzeilen), Bezeichnung «Jahresbeitrag 2026». Bezahlte Zeilen werden als bezahlt übernommen, Teilzahlungen als Restbetrag. Danach wird «Finanzen» nicht mehr gebraucht. Posten mit einer E-Mail ohne Konto stehen unten unter «Posten ohne Benutzerkonto», bis das Konto existiert.
+
+## Rollen
+
+| Rolle | Darf |
+|---|---|
+| **Mitglied** | sich für Trainings und Events anmelden, Ausrüstung setzen |
+| **Vorstand** | zusätzlich News schreiben, Bibliothek und Shop pflegen, Termine erfassen, bearbeiten, absagen und löschen, «Mitglieder & Beiträge» führen (Zahlungen, Ermässigungen, Bestellungen), Serien erstellen, Turnhallen verwalten, Namenslisten sehen. Kein Zugriff auf Seiten, Design, Plugins oder Einstellungen der Website |
+| **Administrator** | alles, inkl. «Mitglieder einladen», Beitrittslink und Website-Einstellungen |
+
+Vorstandsmitglieder: unter **Benutzer** die Rolle auf «Vorstand» setzen. Wer Vorstand ist, kann sich auch für Trainings anmelden.
+
+## Installation (ca. 10 Minuten)
+
+1. In WordPress: **Plugins › Installieren › Plugin hochladen**, die Datei `hkl-trainings.zip` wählen, installieren und **aktivieren**.
+2. **Kalender › Turnhallen**: Hallen mit Farbe und Adresse erfassen. Dann **Kalender › Serie erstellen** für die regelmässigen Trainings. Einzeltermine und Turniere über **Kalender › Termin erfassen**.
+3. Eine Seite «Trainings» anlegen (oder bestehende Seite bearbeiten) und einen Shortcode-Block mit folgendem Inhalt einfügen:
+   `[hkl_kalender]`
+   Standard ist die Monatsansicht. Für die Listenansicht: `[hkl_kalender ansicht="liste"]` (Trainings 8 Wochen, Events 52 Wochen im Voraus, anpassbar mit `wochen="12" event_wochen="26"`).
+4. Optional eine Seite «Meine Ausrüstung» mit `[hkl_ausruestung]`. Nötig ist das nicht: Der Status lässt sich auch direkt im Kalender setzen, und die erste Anmeldung speichert ihn automatisch als Standard.
+5. **Mitglieder-Konten**: siehe nächster Abschnitt. Nur Konten mit der Rolle **«Mitglied»** (und Administratoren) dürfen sich anmelden. Mitglieder sehen keine WordPress-Admin-Leiste.
+
+## Mitglieder einladen (mit dem Beitragsversand)
+
+1. **Benutzer › Mitglieder einladen › Einstellungen**: als «Seite nach der Aktivierung» die Adresse der Kalenderseite eintragen. Gültigkeit der Links: Standard 90 Tage.
+2. Aus der Tabelle «Finanzen» die Spalten **Vorname, Nachname, E-Mail** kopieren und ins Feld einfügen (Kopfzeile erlaubt, Trennzeichen Semikolon, Tab oder Komma).
+3. **«Importieren und Links herunterladen»**: Die Konten werden angelegt (Login = E-Mail-Adresse), es geht **keine E-Mail** raus. Der Browser lädt eine CSV mit dem persönlichen Link pro Mitglied herunter.
+4. Den Link in die Beitragsmail des jeweiligen Mitglieds einsetzen. **Jeder Link ist persönlich** und darf nicht in eine Sammelmail oder in den WhatsApp-Chat.
+5. Das Mitglied klickt den Link, wählt Passwort und Ausrüstung und ist sofort eingeloggt (bleibt ein Jahr lang angemeldet).
+6. Unter **Benutzer › Mitglieder einladen** siehst du, wer schon aktiviert hat. Für eine Erinnerung «Neue Links für alle nicht aktivierten Mitglieder herunterladen» (die alten Links werden dabei ungültig).
+
+Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
+
+## Gut zu wissen
+
+- Anmelden kann man sich bis zum Trainingsbeginn. Vergangene und abgesagte Trainings sind gesperrt.
+- Wird ein Training gelöscht, werden seine Anmeldungen mitgelöscht. Wird ein Benutzer gelöscht, ebenso.
+- Die Daten liegen in der Tabelle `wp_hkl_anmeldungen` (Präfix je nach Installation). Beim Deaktivieren bleibt alles erhalten.
+- Datum und Monatsnamen sind fix auf Deutsch, unabhängig von der Spracheinstellung.
+- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.6.1). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
