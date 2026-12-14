@@ -4,7 +4,7 @@ Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen 
 
 ## Neu in Version 2.7
 
-- **TWINT** (2.7.2): Unter Zahlungen › QR-Rechnung kann der TWINT-Zahlungslink eingetragen werden. Mitglieder sehen dann bei jedem offenen Posten «Mit TWINT bezahlen» mit Betrag und Mitteilung zum Abtippen. TWINT-Zahlungen kommen ohne Referenz, deshalb den Posten danach von Hand als bezahlt markieren.
+- **TWINT** (2.7.2): Unter Zahlungen › QR-Rechnung kann der TWINT-Zahlungslink eingetragen werden. Mitglieder sehen dann bei jedem offenen Posten «Mit TWINT bezahlen». Ab 2.7.3 sind Betrag und Zahlungszweck schon ausgefüllt (z.B. «HKL14 Jahresbeitrag 2027», ohne Namen, wie TWINT es verlangt). Am Zweck im TWINT-Portal erkennst du den Posten; als bezahlt markieren musst du ihn von Hand.
 
 - **Gäste**: Bei jedem Termin gibt es für den Vorstand «➕ Gast hinzufügen» (Name, Schnuppertraining oder Besuch, «bringt eigene Ausrüstung mit»). Gäste ohne Ausrüstung erscheinen mit der blauen Feder, Gäste mit eigener Ausrüstung zählen beim grünen Harnisch mit. In «Wer kommt?» stehen sie mit dem Vermerk «Gast»; das ✕ entfernt einen Gast wieder.
 - **Bibliothek**: Oben steht ein Hinweis, dass die Dokumente nur für Mitglieder sind und nicht weitergegeben werden dürfen. Neu ist jedes Dokument standardmässig «📖 Nur zum Lesen»: PDFs aus der Mediathek öffnen sich im Mitgliederbereich zum Lesen, ohne «Öffnen»-Link und ohne dass die Datei-Adresse sichtbar ist; nur eingeloggte Mitglieder bekommen die Datei. Abschaltbar pro Dokument.
@@ -151,4 +151,4 @@ Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
 - Wird ein Training gelöscht, werden seine Anmeldungen mitgelöscht. Wird ein Benutzer gelöscht, ebenso.
 - Die Daten liegen in der Tabelle `wp_hkl_anmeldungen` (Präfix je nach Installation). Beim Deaktivieren bleibt alles erhalten.
 - Datum und Monatsnamen sind fix auf Deutsch, unabhängig von der Spracheinstellung.
-- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.7.2). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
+- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.7.3). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.

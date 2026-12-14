@@ -27,6 +27,16 @@ final class HKL_QR {
 		return (string) self::daten()['twint'];
 	}
 
+	/**
+	 * Personalisierter TWINT-Zahlungslink pro Posten (gemäss TWINT «Paylink-Personalisierung»):
+	 * …acq.<Code>.&trxInfo=<Zweck>&amount=<Betrag>. Der Zweck enthält keine Personendaten, nur die Posten-Nummer.
+	 */
+	public static function twint_link( $posten ) {
+		$basis = rtrim( strtok( self::twint(), '&' ), '.' ) . '.';
+		$zweck = 'HKL' . (int) $posten->id . ' ' . $posten->bezeichnung;
+		return $basis . '&trxInfo=' . rawurlencode( mb_substr( $zweck, 0, 60 ) ) . '&amount=' . number_format( (float) $posten->betrag, 2, '.', '' );
+	}
+
 	public static function bereit() {
 		$d = self::daten();
 		return self::iban_ok( $d['iban'] ) && '' !== $d['name'] && '' !== $d['plz'] && '' !== $d['ort'];

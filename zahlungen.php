@@ -361,8 +361,7 @@ final class HKL_Zahlungen {
 				$html .= '<td>' . ( $r->faellig ? esc_html( wp_date( 'd.m.Y', strtotime( $r->faellig . ' 12:00' ) ) ) . ( $ueber ? ' <strong style="color:#c62828!important">überfällig</strong>' : '' ) : '–' ) . '</td>';
 				$html .= '<td class="r">' . esc_html( self::chf( $r->betrag ) ) . '</td></tr>';
 				if ( HKL_QR::twint() ) {
-					$mitt  = wp_get_current_user()->display_name . ', ' . $r->bezeichnung . ( $r->referenz ? ', ' . $r->referenz : '' );
-					$html .= '<tr class="tw"><td colspan="3"><a class="hkl-twint" href="' . esc_url( HKL_QR::twint() ) . '" target="_blank" rel="noopener">Mit TWINT bezahlen</a> <small>Betrag <strong>' . esc_html( self::chf( $r->betrag ) ) . '</strong> eingeben, Mitteilung: «' . esc_html( $mitt ) . '»</small></td></tr>';
+					$html .= '<tr class="tw"><td colspan="3"><a class="hkl-twint" href="' . esc_url( HKL_QR::twint_link( $r ) ) . '" target="_blank" rel="noopener">Mit TWINT bezahlen</a> <small>Betrag und Zahlungszweck sind schon ausgefüllt.</small></td></tr>';
 				}
 				$teil  = HKL_QR::zahlteil( $r, wp_get_current_user() );
 				if ( $teil ) {
