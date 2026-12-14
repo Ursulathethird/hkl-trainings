@@ -239,6 +239,16 @@ final class HKL_Inhalte {
 			return;
 		}
 		$id = (int) $_GET['hkl_leser']; // phpcs:ignore WordPress.Security.NonceVerification
+		// Optimierungs-Plugins (Autoptimize u.ä.) dürfen diese Seite nicht umbauen.
+		add_filter( 'autoptimize_filter_noptimize', '__return_true' );
+		foreach ( array( 'DONOTMINIFY', 'DONOTCACHEPAGE', 'DONOTROCKETOPTIMIZE' ) as $k ) {
+			if ( ! defined( $k ) ) {
+				define( $k, true );
+			}
+		}
+		while ( ob_get_level() > 0 ) {
+			ob_end_clean();
+		}
 		nocache_headers();
 		header( 'X-Robots-Tag: noindex, nofollow' );
 		header( 'Cache-Control: private, no-store' );
@@ -269,7 +279,8 @@ html,body{margin:0;background:#525659;font-family:-apple-system,BlinkMacSystemFo
 <div class="wz">Nur für Mitglieder · nicht weitergeben</div>
 <script src="<?php echo esc_url( $js . 'pdf.min.js' ); ?>"></script>
 <script>
-(function(){
+(function start(versuch){
+if(!window.pdfjsLib&&(versuch||0)<40){return setTimeout(function(){start((versuch||0)+1);},150);}
 var lib=window.pdfjsLib, box=document.getElementById('seiten'), info=document.getElementById('info'), faktor=1, doc=null, gen=0;
 if(!lib){info.textContent='Der Leser konnte nicht geladen werden.';return;}
 lib.GlobalWorkerOptions.workerSrc=<?php echo wp_json_encode( $js . 'pdf.worker.min.js' ); ?>;
@@ -296,7 +307,7 @@ fetch(<?php echo wp_json_encode( $daten ); ?>,{credentials:'same-origin',cache:'
  .then(function(b){return lib.getDocument({data:new Uint8Array(b),isEvalSupported:false}).promise;})
  .then(function(d){doc=d;zeichnen();})
  .catch(function(){info.textContent='Das Dokument konnte nicht geladen werden. Bitte Seite neu laden oder neu einloggen.';});
-})();
+})(0);
 </script>
 </body></html>
 		<?php
