@@ -4,6 +4,10 @@ Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen 
 
 ## Neu in Version 2.8
 
+**2.8.6: Login-Knopf auf dem Handy**
+- Auf schmalen Bildschirmen (Handy, kleines Tablet) steckt das Website-Menü hinter «Menü». Deshalb zeigt das Plugin dort unten rechts einen blauen Knopf «🔑 Login» (eingeloggt: «📅 Trainings»). Auf der Login-Seite selbst und im geöffneten Menü wird er ausgeblendet. Er erscheint nur, wenn «Login im Menü» eingeschaltet ist.
+
+
 **2.8.5: Vorstand meldet Mitglieder an und ab**
 - Bei jedem Training gibt es für den Vorstand neu «➕ Mitglied anmelden»: Mitglied auswählen (nur wer noch nicht angemeldet ist), Ausrüstung wählen oder «wie im Profil» lassen, «Anmelden».
 - In «Wer kommt?» steht beim Vorstand neben jedem Mitglied ein ✕. Damit wird das Mitglied nach einer Rückfrage abgemeldet.
@@ -178,4 +182,4 @@ Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
 - Wird ein Training gelöscht, werden seine Anmeldungen mitgelöscht. Wird ein Benutzer gelöscht, ebenso.
 - Die Daten liegen in der Tabelle `wp_hkl_anmeldungen` (Präfix je nach Installation). Beim Deaktivieren bleibt alles erhalten.
 - Datum und Monatsnamen sind fix auf Deutsch, unabhängig von der Spracheinstellung.
-- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.8.5). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
+- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.8.6). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
