@@ -132,7 +132,24 @@ final class HKL_Inhalte {
 		if ( ! self::nur_lesen( $id ) ) {
 			return false;
 		}
-		$url  = (string) get_post_meta( $id, '_hkl_url', true );
+		$url = (string) get_post_meta( $id, '_hkl_url', true );
+		if ( '' === $url ) {
+			// PDF-Link steht in der Beschreibung statt im Feld «Adresse»: übernehmen und Link aus dem Text entfernen.
+			$post = get_post( $id );
+			if ( $post && preg_match_all( '#<a\s[^>]*href=["\']([^"\']+\.pdf)(?:[?\#][^"\']*)?["\'][^>]*>.*?</a>#is', $post->post_content, $treffer, PREG_SET_ORDER ) ) {
+				foreach ( $treffer as $t ) {
+					if ( self::lokale_datei( $t[1] ) ) {
+						global $wpdb;
+						$url    = $t[1];
+						$inhalt = trim( str_replace( $t[0], '', $post->post_content ) );
+						$wpdb->update( $wpdb->posts, array( 'post_content' => $inhalt ), array( 'ID' => $id ) );
+						clean_post_cache( $id );
+						update_post_meta( $id, '_hkl_url', esc_url_raw( $url ) );
+						break;
+					}
+				}
+			}
+		}
 		$pfad = self::lokale_datei( $url );
 		if ( ! $pfad || 'pdf' !== strtolower( pathinfo( $pfad, PATHINFO_EXTENSION ) ) ) {
 			return false;
