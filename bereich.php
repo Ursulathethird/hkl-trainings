@@ -35,7 +35,6 @@ final class HKL_Bereich {
 		add_action( 'admin_init', array( __CLASS__, 'einstellung_registrieren' ) );
 		add_filter( 'wp_nav_menu_items', array( __CLASS__, 'menue_login' ), 10, 2 );
 		add_filter( 'render_block', array( __CLASS__, 'navigation_login' ), 20, 2 );
-		add_action( 'wp_footer', array( __CLASS__, 'mobil_login' ) );
 	}
 
 	public static function ist_mitglied() {
@@ -224,21 +223,6 @@ final class HKL_Bereich {
 			$url = self::seite_url( 'kalender' );
 		}
 		return array( $url, 'Login' );
-	}
-
-	/** Auf dem Handy steckt das Menü hinter «Menü»: deshalb ein immer sichtbarer Login-Knopf. */
-	public static function mobil_login() {
-		list( $url, $text ) = self::login_eintrag();
-		if ( ! $url || is_admin() ) {
-			return;
-		}
-		$login_id = url_to_postid( HKL_Konto::seite_url() );
-		if ( $login_id && is_page( $login_id ) ) {
-			return; // schon auf der Login-Seite
-		}
-		$label = is_user_logged_in() ? '📅 Trainings' : '🔑 ' . $text;
-		echo '<style>.hkl-mobil-login{display:none}@media (max-width:999px){.hkl-mobil-login{display:inline-flex;align-items:center;gap:4px;position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:9999;background:#1565c0;color:#fff!important;font:600 16px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:12px 18px;border-radius:999px;text-decoration:none!important;box-shadow:0 3px 10px rgba(0,0,0,.35)}.hkl-mobil-login:hover,.hkl-mobil-login:focus{background:#0d47a1;color:#fff!important}body.showing-menu-modal .hkl-mobil-login{display:none}}</style>'
-			. '<a class="hkl-mobil-login" href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a>';
 	}
 
 	public static function menue_login( $items, $args ) {
