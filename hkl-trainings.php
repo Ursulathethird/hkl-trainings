@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HKL Trainings
  * Description: Öffentlicher Trainingskalender mit Anmeldung für Mitglieder und Anzeige des Ausrüstungsstatus (Historische Kampfkunst Luzern).
- * Version:     2.10.1
+ * Version:     2.10.2
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author:      Historische Kampfkunst Luzern
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class HKL_Trainings {
 
-	const VERSION   = '2.10.1';
+	const VERSION   = '2.10.2';
 	const CPT       = 'hkl_training';
 	const CAP       = 'hkl_anmelden';
 	const ROLE      = 'hkl_mitglied';
@@ -295,6 +295,25 @@ final class HKL_Trainings {
 	public static function halle_farbe( $term_id ) {
 		$f = (string) get_term_meta( $term_id, 'hkl_farbe', true );
 		return $f ? $f : self::FARBE_STD;
+	}
+
+	/** Schriftfarbe passend zur Hintergrundfarbe: dunkel auf hellen Farben (z. B. Gelb), sonst weiss. */
+	public static function text_farbe( $hex ) {
+		$h = ltrim( (string) $hex, '#' );
+		if ( 3 === strlen( $h ) ) {
+			$h = $h[0] . $h[0] . $h[1] . $h[1] . $h[2] . $h[2];
+		}
+		if ( 6 !== strlen( $h ) || ! ctype_xdigit( $h ) ) {
+			return '#fff';
+		}
+		$l = 0.299 * hexdec( substr( $h, 0, 2 ) ) + 0.587 * hexdec( substr( $h, 2, 2 ) ) + 0.114 * hexdec( substr( $h, 4, 2 ) );
+		return $l > 165 ? '#1f1f1f' : '#fff';
+	}
+
+	/** Inline-Stil mit Kalenderfarbe und passender Schriftfarbe. */
+	public static function farb_stil( $post_id ) {
+		$f = self::farbe( $post_id );
+		return '--hkl-farbe:' . $f . ';--hkl-text:' . self::text_farbe( $f );
 	}
 
 	public static function farbe( $post_id ) {
@@ -911,11 +930,13 @@ final class HKL_Trainings {
 .hkl-kalender{box-sizing:border-box;width:min(1400px,calc(100vw - 32px))!important;max-width:none!important;position:relative;left:50%;transform:translateX(-50%)}
 .hkl-kalender.hkl-zentriert{left:auto!important;transform:none!important}
 .hkl-kalender .hkl-info-zeile{text-align:center}
+.hkl-kalender .hkl-info-unten{display:flex;justify-content:flex-end;margin:.6em 0 0}
+.hkl-kalender .hkl-info-unten .hkl-info .hkl-info-pop{left:auto;right:0}
 .hkl-kalender .hkl-training,.hkl-kalender .hkl-verwaltung,.hkl-kalender .hkl-meldung{max-width:none}
 .hkl-monat{margin:1.6em 0 .6em;font-size:1.2em}
 .hkl-training{border:1px solid #ddd;border-left:6px solid var(--hkl-farbe,#455a64);border-radius:8px;padding:12px 14px;margin:0 0 10px;background:#fff}
 .hkl-training.hkl-event{background:#faf5fc}
-.hkl-typ{display:inline-block;color:#fff;background:var(--hkl-farbe);border-radius:4px;padding:0 7px;font-size:.8em;font-weight:600;letter-spacing:.02em}
+.hkl-typ{display:inline-block;color:var(--hkl-text,#fff);background:var(--hkl-farbe);border-radius:4px;padding:0 7px;font-size:.8em;font-weight:600;letter-spacing:.02em}
 .hkl-link a{font-weight:600}
 .hkl-punkt{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .hkl-training.hkl-abgesagt{opacity:.6}
@@ -943,8 +964,8 @@ final class HKL_Trainings {
 .hkl-tag.hkl-vorbei .hkl-chip{opacity:.55}
 .hkl-tagnr{font-size:.8em;font-weight:600;align-self:flex-end;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:50%}
 .hkl-tag.hkl-heute .hkl-tagnr{background:#c62828;color:#fff!important}
-.hkl-kalender a.hkl-chip{display:block;background:var(--hkl-farbe);color:#fff!important;border-radius:4px;padding:2px 5px;font-size:.86em;line-height:1.3;text-decoration:none!important;white-space:normal;overflow:hidden;overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto}
-.hkl-kalender a.hkl-chip *{color:#fff!important}
+.hkl-kalender a.hkl-chip{display:block;background:var(--hkl-farbe);color:var(--hkl-text,#fff)!important;border-radius:4px;padding:2px 5px;font-size:.86em;line-height:1.3;text-decoration:none!important;white-space:normal;overflow:hidden;overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto}
+.hkl-kalender a.hkl-chip *{color:var(--hkl-text,#fff)!important}
 .hkl-chip-zeit{font-weight:700}
 .hkl-chip-n{display:inline-block;background:rgba(255,255,255,.3);border-radius:8px;padding:0 5px;font-weight:700}
 .hkl-kalender a.hkl-chip.hkl-chip-abgesagt{background:#9e9e9e!important;opacity:.85}
@@ -1202,7 +1223,10 @@ final class HKL_Trainings {
 		if ( $mitgl && $user_id && ! $darf ) {
 			$html .= '<p>Dein Benutzerkonto ist noch nicht für Trainingsanmeldungen freigeschaltet.</p>';
 		}
-		$html .= self::legende( $ctx['icons'], $ctx );
+		$ctx['legende'] = self::legende( $ctx['icons'], $ctx );
+		if ( ! $monat_v ) {
+			$html .= $ctx['legende'];
+		}
 
 		if ( $monat_v ) {
 			$html .= self::monatsraster( $posts, $erst, $raster0, $raster1, $heute, $ctx );
@@ -1307,7 +1331,7 @@ final class HKL_Trainings {
 				$ich   = isset( $ctx['meine'][ $id ] );
 				$klick = $ctx['darf'] && ! $ich && $ctx['standard'] && ! $m['abgesagt'] && self::is_open( $id );
 				$tipp  = $klick ? ' – Klicken: anmelden mit ' . self::stati()[ $ctx['standard'] ]['kurz'] : ( $ich ? ' – Du bist angemeldet' : '' );
-				$html .= '<a class="hkl-chip' . ( $m['abgesagt'] ? ' hkl-chip-abgesagt' : '' ) . ( $ich ? ' hkl-chip-ich' : '' ) . '" href="#hkl-t-' . (int) $id . '" style="--hkl-farbe:' . esc_attr( self::farbe( $id ) ) . '" title="' . esc_attr( ( $m['beginn'] ? $m['beginn'] . ' ' : '' ) . $titel . ( $m['abgesagt'] ? ' (abgesagt)' : '' ) . $tipp ) . '"'
+				$html .= '<a class="hkl-chip' . ( $m['abgesagt'] ? ' hkl-chip-abgesagt' : '' ) . ( $ich ? ' hkl-chip-ich' : '' ) . '" href="#hkl-t-' . (int) $id . '" style="' . esc_attr( self::farb_stil( $id ) ) . '" title="' . esc_attr( ( $m['beginn'] ? $m['beginn'] . ' ' : '' ) . $titel . ( $m['abgesagt'] ? ' (abgesagt)' : '' ) . $tipp ) . '"'
 					. ( $klick ? ' data-hkl-anm="' . (int) $id . '" data-hkl-n="' . esc_attr( wp_create_nonce( 'hkl_anmeldung_' . $id ) ) . '"' : '' ) . '>';
 				$html .= $ich ? '<span class="hkl-chip-ok" aria-label="angemeldet">✓</span>' : '';
 				$html .= $m['beginn'] ? '<span class="hkl-chip-zeit">' . esc_html( $m['beginn'] ) . '</span> ' : '';
@@ -1320,6 +1344,9 @@ final class HKL_Trainings {
 			$html .= '</div>';
 		}
 		$html .= '</div>';
+		if ( ! empty( $ctx['legende'] ) ) {
+			$html .= '<div class="hkl-info-unten">' . $ctx['legende'] . '</div>';
+		}
 
 		if ( $ctx['darf'] ) {
 			$html .= '<form id="hkl-1klick" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:none"><input type="hidden" name="action" value="hkl_anmeldung"><input type="hidden" name="training_id"><input type="hidden" name="_wpnonce"><input type="hidden" name="was" value="anmelden"><input type="hidden" name="anker" value="raster"><input type="hidden" name="ausruestung" value="' . esc_attr( $ctx['standard'] ) . '"><input type="hidden" name="_wp_http_referer" value="' . esc_attr( wp_unslash( isset( $_SERVER['REQUEST_URI'] ) ? $_SERVER['REQUEST_URI'] : '' ) ) . '"></form>'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
@@ -1356,7 +1383,7 @@ final class HKL_Trainings {
 		}
 		$darf = $ctx['darf'];
 
-		$html  = '<div id="hkl-t-' . (int) $id . '" class="hkl-training' . ( $event ? ' hkl-event' : '' ) . ( $m['abgesagt'] ? ' hkl-abgesagt' : '' ) . '" style="--hkl-farbe:' . esc_attr( self::farbe( $id ) ) . '">';
+		$html  = '<div id="hkl-t-' . (int) $id . '" class="hkl-training' . ( $event ? ' hkl-event' : '' ) . ( $m['abgesagt'] ? ' hkl-abgesagt' : '' ) . '" style="' . esc_attr( self::farb_stil( $id ) ) . '">';
 		$html .= '<div class="hkl-kopf">';
 		if ( $event ) {
 			$html .= '<span class="hkl-typ">Event</span>';

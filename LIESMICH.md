@@ -2,6 +2,12 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.10.2
+
+- Der Info-Knopf steht im Monatskalender jetzt unten rechts, direkt unter dem Kalender.
+- Helle Hallenfarben (z. B. Gelb) bekommen automatisch dunkle Schrift, damit die Termine lesbar bleiben.
+- Buch-Leser: Knopf «⛶ Vollbild». Auf dem iPhone, wo der Browser kein echtes Vollbild erlaubt, öffnet sich das Buch über die ganze Seite ohne Werkzeugleiste; «✕ Vollbild beenden» führt zurück.
+
 ## Neu in Version 2.10.1
 
 - «Login» steht jetzt auch im Handy-Menü, wenn man eingeloggt ist, und führt direkt in den Mitgliederbereich.
@@ -214,4 +220,4 @@ Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
 - Wird ein Training gelöscht, werden seine Anmeldungen mitgelöscht. Wird ein Benutzer gelöscht, ebenso.
 - Die Daten liegen in der Tabelle `wp_hkl_anmeldungen` (Präfix je nach Installation). Beim Deaktivieren bleibt alles erhalten.
 - Datum und Monatsnamen sind fix auf Deutsch, unabhängig von der Spracheinstellung.
-- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.10.1). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
+- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.10.2). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.

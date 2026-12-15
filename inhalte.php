@@ -283,17 +283,40 @@ html,body{margin:0;background:#525659;font-family:-apple-system,BlinkMacSystemFo
 .mk{position:absolute;background:rgba(255,214,0,.42);border-radius:2px;pointer-events:none;mix-blend-mode:multiply}
 .mk.akt{background:rgba(255,120,0,.55);outline:2px solid #ff7800}
 #info{color:#fff;text-align:center;padding:30px 10px}
+#vb-aus{display:none;position:fixed;top:10px;right:10px;z-index:5;background:rgba(43,46,49,.85);color:#fff;border:0;border-radius:20px;padding:8px 14px;font-size:15px;cursor:pointer}
+body.vb #leiste,body.vb #liste{display:none!important}
+body.vb #vb-aus{display:block}
+body.vb #seiten{padding-top:0}
 .wz{position:fixed;bottom:6px;right:10px;color:rgba(255,255,255,.55);font-size:11px;pointer-events:none}
 @media print{body{display:none!important}}
 </style></head>
 <body oncontextmenu="return false" ondragstart="return false">
 <div id="leiste">
-<span class="gruppe"><button type="button" id="minus" aria-label="Verkleinern">−</button><span id="zoom">100%</span><button type="button" id="plus" aria-label="Vergrössern">+</button><span id="nr" style="margin-left:6px"></span></span>
+<span class="gruppe"><button type="button" id="minus" aria-label="Verkleinern">−</button><span id="zoom">100%</span><button type="button" id="plus" aria-label="Vergrössern">+</button><span id="nr" style="margin-left:6px"></span><button type="button" id="vollbild" aria-label="Vollbild" title="Vollbild">⛶ Vollbild</button></span>
 <form class="gruppe" id="suche" role="search" onsubmit="return false"><input type="search" id="q" placeholder="🔍 Im Buch suchen" autocomplete="off" enterkeyhint="search"><button type="button" id="zurueck" aria-label="Vorheriger Treffer" disabled>‹</button><span id="treffer"></span><button type="button" id="weiter" aria-label="Nächster Treffer" disabled>›</button></form>
 </div>
 <div id="liste" role="listbox"></div>
+<button type="button" id="vb-aus">✕ Vollbild beenden</button>
 <div id="seiten"><div id="info">Dokument wird geladen …</div></div>
 <div class="wz">Nur für Mitglieder · nicht weitergeben</div>
+<script>
+(function(){
+var d=document,h=d.documentElement,b=d.getElementById('vollbild'),aus=d.getElementById('vb-aus');
+var api=h.requestFullscreen?'requestFullscreen':(h.webkitRequestFullscreen?'webkitRequestFullscreen':'');
+var an=function(){return d.fullscreenElement||d.webkitFullscreenElement;};
+var raus=function(){(d.exitFullscreen||d.webkitExitFullscreen).call(d);};
+var vonAussen=/[?&]vb=1/.test(location.search);
+function text(){b.textContent=an()?'✕ Vollbild':'⛶ Vollbild';}
+if(vonAussen){d.body.classList.add('vb');}
+b.onclick=function(){
+  if(api&&(d.fullscreenEnabled||d.webkitFullscreenEnabled)){if(an())raus();else{var r=h[api]();if(r&&r.catch)r.catch(function(){d.body.classList.add('vb');});}return;}
+  if(window.top!==window){try{window.top.location.href=location.href+(location.search?'&':'?')+'vb=1';return;}catch(e){}}
+  d.body.classList.add('vb');window.scrollBy(0,1);
+};
+aus.onclick=function(){if(an())raus();d.body.classList.remove('vb');if(vonAussen&&history.length>1)history.back();};
+d.addEventListener('fullscreenchange',text);d.addEventListener('webkitfullscreenchange',text);
+})();
+</script>
 <script src="<?php echo esc_url( $js . 'pdf.min.js' ); ?>"></script>
 <script>
 (function start(versuch){
@@ -850,7 +873,7 @@ fetch(<?php echo wp_json_encode( $daten ); ?>,{credentials:'same-origin',cache:'
 			}
 			$html .= '</ul></div></div>';
 		}
-		$html .= '<script>(function(){document.querySelectorAll(".hkl-vs-knopf").forEach(function(b){b.addEventListener("click",function(){var v=b.closest("li").querySelector(".vs"),o=!v.classList.contains("offen");if(o&&!v.firstChild){var e;if(b.dataset.bild){e=document.createElement("img");e.src=b.dataset.vs;e.alt="";}else{e=document.createElement("iframe");e.src=b.dataset.vs;e.title="Vorschau";e.setAttribute("allow","fullscreen");}v.appendChild(e);}v.classList.toggle("offen",o);b.setAttribute("aria-expanded",o?"true":"false");b.textContent=o?"✕ Schliessen":b.dataset.label;});});'
+		$html .= '<script>(function(){document.querySelectorAll(".hkl-vs-knopf").forEach(function(b){b.addEventListener("click",function(){var v=b.closest("li").querySelector(".vs"),o=!v.classList.contains("offen");if(o&&!v.firstChild){var e;if(b.dataset.bild){e=document.createElement("img");e.src=b.dataset.vs;e.alt="";}else{e=document.createElement("iframe");e.src=b.dataset.vs;e.title="Vorschau";e.setAttribute("allow","fullscreen");e.setAttribute("allowfullscreen","");}v.appendChild(e);}v.classList.toggle("offen",o);b.setAttribute("aria-expanded",o?"true":"false");b.textContent=o?"✕ Schliessen":b.dataset.label;});});'
 			. 'var s=document.getElementById("hkl-bib-such");s.addEventListener("input",function(){var q=s.value.toLowerCase().trim();document.querySelectorAll(".hkl-bib li[data-such]").forEach(function(l){l.style.display=!q||l.dataset.such.indexOf(q)>-1?"":"none";});document.querySelectorAll(".hkl-bib-gruppe").forEach(function(g){var n=[].some.call(g.querySelectorAll("li[data-such]"),function(l){return l.style.display!=="none";});g.style.display=n?"":"none";});});})();</script>';
 		return $html . '</div>';
 	}
