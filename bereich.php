@@ -35,6 +35,8 @@ final class HKL_Bereich {
 		add_action( 'admin_init', array( __CLASS__, 'einstellung_registrieren' ) );
 		add_filter( 'wp_nav_menu_items', array( __CLASS__, 'menue_login' ), 10, 2 );
 		add_filter( 'render_block', array( __CLASS__, 'navigation_login' ), 20, 2 );
+		add_filter( 'wp_list_pages', array( __CLASS__, 'seitenliste_login' ) );
+		add_filter( 'wp_page_menu', array( __CLASS__, 'seitenliste_login' ) );
 	}
 
 	public static function ist_mitglied() {
@@ -110,8 +112,26 @@ final class HKL_Bereich {
 		if ( get_post_meta( $id, self::META_PRIVAT, true ) ) {
 			return true;
 		}
-		// Eingeloggte sehen statt der Login-Seite den automatischen Eintrag, der direkt in den Mitgliederbereich führt.
-		return is_user_logged_in() && (int) $id === (int) get_option( HKL_Konto::OPT_SEITE );
+		return false;
+	}
+
+	/** Für Eingeloggte führt die Login-Seite direkt in den Mitgliederbereich. */
+	private static function login_ziel() {
+		if ( ! is_user_logged_in() ) {
+			return array( '', '' );
+		}
+		$alt = (string) HKL_Konto::seite_url();
+		$neu = (string) self::seite_url( 'kalender' );
+		return ( $alt && $neu ) ? array( $alt, $neu ) : array( '', '' );
+	}
+
+	/** Seitenliste (z. B. Handy-Menü ohne eigenes Menü): Login-Link für Eingeloggte umleiten. */
+	public static function seitenliste_login( $html ) {
+		list( $alt, $neu ) = self::login_ziel();
+		if ( ! $alt ) {
+			return $html;
+		}
+		return str_replace( array( 'href="' . esc_url( $alt ) . '"', "href='" . esc_url( $alt ) . "'" ), array( 'href="' . esc_url( $neu ) . '"', "href='" . esc_url( $neu ) . "'" ), $html );
 	}
 
 	/** Seiten «nur für Mitglieder» im Menü für Besucher ausblenden. */
@@ -121,6 +141,15 @@ final class HKL_Bereich {
 			if ( 'page' === $item->object && self::im_menue_verstecken( (int) $item->object_id ) ) {
 				$weg[] = (int) $item->ID;
 				unset( $items[ $i ] );
+			}
+		}
+		list( $alt, $neu ) = self::login_ziel();
+		if ( $alt ) {
+			$seite = (int) get_option( HKL_Konto::OPT_SEITE );
+			foreach ( $items as $item ) {
+				if ( ( 'page' === $item->object && (int) $item->object_id === $seite ) || untrailingslashit( $item->url ) === untrailingslashit( $alt ) ) {
+					$item->url = $neu;
+				}
 			}
 		}
 		foreach ( $items as $i => $item ) { // Unterpunkte ausgeblendeter Seiten ebenfalls entfernen.
@@ -228,7 +257,7 @@ final class HKL_Bereich {
 	public static function menue_login( $items, $args ) {
 		list( $url, $text ) = self::login_eintrag();
 		$ort = isset( $args->theme_location ) ? (string) $args->theme_location : '';
-		if ( ! $url || false !== strpos( $items, $url ) || ( $ort && ! in_array( $ort, array( 'primary', 'main', 'menu-1', 'header', 'main-menu', 'primary-menu' ), true ) ) ) {
+		if ( ! $url || false !== strpos( $items, $url ) || ( $ort && ! in_array( $ort, array( 'primary', 'main', 'menu-1', 'header', 'main-menu', 'primary-menu', 'mobile', 'mobile-menu', 'expanded', 'handheld' ), true ) ) ) {
 			return $items;
 		}
 		return $items . '<li class="menu-item hkl-menu-login"><a href="' . esc_url( $url ) . '">' . esc_html( $text ) . '</a></li>';
