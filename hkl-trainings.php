@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HKL Trainings
  * Description: Öffentlicher Trainingskalender mit Anmeldung für Mitglieder und Anzeige des Ausrüstungsstatus (Historische Kampfkunst Luzern).
- * Version:     2.10.2
+ * Version:     2.10.3
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author:      Historische Kampfkunst Luzern
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class HKL_Trainings {
 
-	const VERSION   = '2.10.2';
+	const VERSION   = '2.10.3';
 	const CPT       = 'hkl_training';
 	const CAP       = 'hkl_anmelden';
 	const ROLE      = 'hkl_mitglied';
@@ -128,6 +128,7 @@ final class HKL_Trainings {
 		add_action( 'pre_get_posts', array( __CLASS__, 'admin_order' ) );
 		add_action( 'admin_menu', array( __CLASS__, 'admin_menu' ) );
 		add_action( 'admin_post_hkl_serie', array( __CLASS__, 'handle_serie' ) );
+		add_action( 'admin_post_hkl_umbenennen', array( __CLASS__, 'handle_umbenennen' ) );
 
 		add_action( 'admin_post_hkl_anmeldung', array( __CLASS__, 'handle_anmeldung' ) );
 		add_action( 'admin_post_nopriv_hkl_anmeldung', array( __CLASS__, 'handle_nopriv' ) );
@@ -624,8 +625,53 @@ final class HKL_Trainings {
 				</table>
 				<?php submit_button( 'Serie erstellen' ); ?>
 			</form>
+			<?php
+			global $wpdb;
+			$titel_liste = $wpdb->get_results( $wpdb->prepare( "SELECT post_title, COUNT(*) AS n FROM {$wpdb->posts} WHERE post_type = %s AND post_status NOT IN ('trash','auto-draft') GROUP BY post_title ORDER BY post_title", self::CPT ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			?>
+			<h2 id="umbenennen">Termine umbenennen</h2>
+			<?php if ( isset( $_GET['umbenannt'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification ?>
+				<div class="notice notice-success"><p><?php echo esc_html( (int) $_GET['umbenannt'] ); // phpcs:ignore WordPress.Security.NonceVerification ?> Termine wurden umbenannt.</p></div>
+			<?php endif; ?>
+			<p>Gibt allen Terminen mit demselben Titel auf einmal einen neuen Namen, z. B. einer ganzen Serie. Anmeldungen und alle anderen Angaben bleiben erhalten.</p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="hkl_umbenennen">
+				<?php wp_nonce_field( 'hkl_umbenennen' ); ?>
+				<table class="form-table">
+					<tr><th><label for="alt">Bisheriger Titel</label></th><td><select id="alt" name="alt" required>
+						<?php foreach ( (array) $titel_liste as $t ) : ?>
+							<option value="<?php echo esc_attr( $t->post_title ); ?>"><?php echo esc_html( $t->post_title . ' (' . (int) $t->n . ')' ); ?></option>
+						<?php endforeach; ?>
+					</select></td></tr>
+					<tr><th><label for="neu">Neuer Titel</label></th><td><input type="text" class="regular-text" id="neu" name="neu" required></td></tr>
+				</table>
+				<?php submit_button( 'Alle umbenennen', 'secondary' ); ?>
+			</form>
 		</div>
 		<?php
+	}
+
+	public static function handle_umbenennen() {
+		if ( ! current_user_can( 'edit_others_hkl_trainings' ) ) {
+			wp_die( 'Keine Berechtigung.', 403 );
+		}
+		check_admin_referer( 'hkl_umbenennen' );
+		$alt = isset( $_POST['alt'] ) ? sanitize_text_field( wp_unslash( $_POST['alt'] ) ) : '';
+		$neu = isset( $_POST['neu'] ) ? sanitize_text_field( wp_unslash( $_POST['neu'] ) ) : '';
+		$n   = 0;
+		if ( '' !== $alt && '' !== $neu && $alt !== $neu ) {
+			$ids = get_posts( array( 'post_type' => self::CPT, 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids', 'title' => $alt ) );
+			foreach ( $ids as $id ) {
+				if ( get_the_title( $id ) !== $alt && get_post_field( 'post_title', $id ) !== $alt ) {
+					continue;
+				}
+				if ( ! is_wp_error( wp_update_post( array( 'ID' => $id, 'post_title' => $neu ) ) ) ) {
+					$n++;
+				}
+			}
+		}
+		wp_safe_redirect( admin_url( 'edit.php?post_type=' . self::CPT . '&page=hkl-serie&umbenannt=' . $n . '#umbenennen' ) );
+		exit;
 	}
 
 	public static function handle_serie() {
