@@ -155,6 +155,7 @@ final class HKL_Verwaltung {
 			'link'     => 'event' === $typ && isset( $p['link'] ) ? (string) $p['link'] : '',
 			'bis'      => 'event' === $typ && isset( $p['bis'] ) ? (string) $p['bis'] : '',
 			'halle'    => isset( $p['halle'] ) ? (int) $p['halle'] : 0,
+			'speziell' => ! empty( $p['speziell'] ),
 		);
 		// Neue Turnhalle direkt aus dem Formular anlegen.
 		if ( isset( $p['halle'] ) && 'neu' === $p['halle'] && current_user_can( HKL_Trainings::CAP_VERW ) ) {
@@ -181,9 +182,15 @@ final class HKL_Verwaltung {
 			if ( HKL_Trainings::CPT !== get_post_type( $id ) || ! current_user_can( 'edit_post', $id ) ) {
 				self::zurueck( 'keinrecht' );
 			}
-			$daten['abgesagt'] = HKL_Trainings::get_meta( $id )['abgesagt'];
+			$alt               = HKL_Trainings::get_meta( $id );
+			$daten['abgesagt'] = $alt['abgesagt'];
 			wp_update_post( array( 'ID' => $id, 'post_title' => $titel ) );
 			HKL_Trainings::save_meta( $id, $daten );
+			$umfang = isset( $p['umfang'] ) ? sanitize_key( $p['umfang'] ) : 'diesen';
+			if ( 'training' === $typ && in_array( $umfang, array( 'alle', 'folgende' ), true ) ) {
+				$n = HKL_Trainings::serie_anwenden( $id, $daten, $titel, $alt['datum'], $umfang );
+				self::zurueck( 'termin_serie_gespeichert', $n );
+			}
 			self::zurueck( 'termin_gespeichert' );
 		}
 
@@ -202,6 +209,22 @@ final class HKL_Verwaltung {
 				$daten_liste[] = $d;
 			}
 		}
+		// Ausnahmen: In der Vorschau abgewählte Daten weglassen.
+		if ( count( $daten_liste ) > 1 && ! empty( $p['wdh_liste'] ) ) {
+			$gewaehlt    = isset( $p['wdh_daten'] ) ? array_map( 'strval', (array) $p['wdh_daten'] ) : array();
+			$daten_liste = array_values(
+				array_filter(
+					$daten_liste,
+					function ( $d ) use ( $gewaehlt ) {
+						return in_array( $d->format( 'Y-m-d' ), $gewaehlt, true );
+					}
+				)
+			);
+			if ( ! $daten_liste ) {
+				self::zurueck( 'termin_fehler_serie', 0, 'hkl-erfassen' );
+			}
+		}
+		$daten['serie'] = count( $daten_liste ) > 1 ? HKL_Trainings::neue_serie() : '';
 		$n = 0;
 		foreach ( $daten_liste as $d ) {
 			$neu = wp_insert_post(
@@ -239,6 +262,10 @@ final class HKL_Verwaltung {
 			update_post_meta( $id, '_hkl_abgesagt', '' );
 			self::zurueck( 'termin_aktiviert' );
 		}
+		if ( in_array( $was, array( 'serie_loeschen', 'serie_loeschen_folgende' ), true ) ) {
+			$n = HKL_Trainings::serie_loeschen( $id, 'serie_loeschen' === $was ? 'alle' : 'folgende' );
+			self::zurueck( 'serie_geloescht', $n );
+		}
 		if ( 'loeschen' === $was && current_user_can( 'delete_post', $id ) ) {
 			wp_trash_post( $id );
 			self::zurueck( 'termin_geloescht' );
@@ -262,6 +289,12 @@ final class HKL_Verwaltung {
 .hkl-erfassen-form fieldset{border:0;padding:0;margin:0;display:flex;gap:16px;flex-wrap:wrap}
 .hkl-erfassen-form fieldset label{flex-direction:row;align-items:center;font-size:1em}
 .hkl-erfassen-form button{padding:8px 16px;font-weight:600}
+.hkl-erfassen-form label.hkl-check{flex-direction:row}
+.hkl-erfassen-form .hkl-umfang{flex-direction:column;gap:4px;border:1px solid #f0c36d;background:#fff8e1;border-radius:6px;padding:8px 12px}
+.hkl-erfassen-form .hkl-umfang legend{font-weight:600;padding:0 4px}
+.hkl-wdh-vorschau{border:1px solid #ddd;border-radius:6px;padding:8px 12px;background:#fff}
+.hkl-wdh-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:2px 12px;margin-top:6px;max-height:260px;overflow:auto}
+.hkl-erfassen-form .hkl-wdh-liste label{flex-direction:row;align-items:center;gap:6px;font-size:.92em}
 .hkl-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px dashed #ddd;font-size:.9em}
 .hkl-tools form{display:inline}
 .hkl-tools details{flex-basis:100%}
@@ -278,7 +311,7 @@ final class HKL_Verwaltung {
 		if ( $edit_id && ( HKL_Trainings::CPT !== get_post_type( $edit_id ) || ! current_user_can( 'edit_post', $edit_id ) ) ) {
 			$edit_id = 0;
 		}
-		$m     = $edit_id ? HKL_Trainings::get_meta( $edit_id ) : array( 'typ' => 'training', 'datum' => '', 'beginn' => '', 'ende' => '', 'ort' => '', 'hinweis' => '', 'link' => '', 'bis' => '' );
+		$m     = $edit_id ? HKL_Trainings::get_meta( $edit_id ) : array( 'typ' => 'training', 'datum' => '', 'beginn' => '', 'ende' => '', 'ort' => '', 'hinweis' => '', 'link' => '', 'bis' => '', 'speziell' => false, 'serie' => '' );
 		$h     = $edit_id ? HKL_Trainings::halle( $edit_id ) : null;
 		$titel = $edit_id ? get_the_title( $edit_id ) : '';
 
@@ -307,10 +340,19 @@ final class HKL_Verwaltung {
 				. '<option value="woechentlich">Jede Woche</option>'
 				. '<option value="zweiwoechentlich">Alle 2 Wochen</option></select></label>';
 			$html .= '<label data-hkl-nur="training">Wiederholen bis<input type="date" name="wdh_bis"></label>';
+			$html .= '<div class="hkl-voll hkl-wdh-vorschau" data-hkl-nur="training" hidden><input type="hidden" name="wdh_liste" value=""><strong>Diese Termine werden erstellt</strong> <span class="hkl-wdh-anz"></span><br><small>Häkchen entfernen, um einzelne Daten auszulassen (z. B. Feiertage oder Ferien).</small><div class="hkl-wdh-liste"></div></div>';
 		}
 
 		$html .= '<label data-hkl-nur="event">Letzter Tag (mehrtägig)<input type="date" name="bis" value="' . esc_attr( $m['bis'] ) . '"></label>';
 		$html .= '<label data-hkl-nur="event">Website Veranstalter<input type="url" name="link" value="' . esc_attr( $m['link'] ) . '" placeholder="https://…"></label>';
+		$html .= '<label class="hkl-voll hkl-check"><span><input type="checkbox" name="speziell" value="1"' . checked( ! empty( $m['speziell'] ), true, false ) . '> ⭐ Speziell (im Kalender gold eingerahmt mit Stern)</span></label>';
+		if ( $edit_id && '' !== $m['serie'] && 'training' === $m['typ'] ) {
+			$anz   = count( HKL_Trainings::serie_termine( $m['serie'] ) );
+			$html .= '<fieldset class="hkl-voll hkl-umfang"><legend>Dieser Termin gehört zu einer Serie (' . (int) $anz . ' Termine). Änderung speichern für:</legend>'
+				. '<label><input type="radio" name="umfang" value="diesen" checked> nur diesen Termin</label>'
+				. '<label><input type="radio" name="umfang" value="folgende"> diesen und alle folgenden</label>'
+				. '<label><input type="radio" name="umfang" value="alle"> alle Termine der Serie</label></fieldset>';
+		}
 		$html .= '<label class="hkl-voll">Hinweis (öffentlich)<input type="text" name="hinweis" value="' . esc_attr( $m['hinweis'] ) . '" placeholder="z.B. Schwerpunkt Ringen, Anmeldung beim Veranstalter bis …"></label>';
 		$html .= '<div class="hkl-voll"><button type="submit">' . ( $edit_id ? 'Änderungen speichern' : 'Termin speichern' ) . '</button>';
 		if ( $edit_id ) {
@@ -320,6 +362,17 @@ final class HKL_Verwaltung {
 			$html .= ' · <a href="' . esc_url( admin_url( 'edit-tags.php?taxonomy=' . HKL_Trainings::TAX . '&post_type=' . HKL_Trainings::CPT ) ) . '">Turnhallen verwalten</a>';
 		}
 		$html .= '</div></form></details>';
+
+		// Vorschau der Serientermine mit Ausnahmen.
+		$html .= '<script>(function(){var f=document.querySelector("#hkl-erfassen form");if(!f||!f.wiederholung)return;var box=f.querySelector(".hkl-wdh-vorschau"),liste=box.querySelector(".hkl-wdh-liste"),anz=box.querySelector(".hkl-wdh-anz"),aus={};'
+			. 'var tg=["So","Mo","Di","Mi","Do","Fr","Sa"],mt=["Jan.","Feb.","März","Apr.","Mai","Juni","Juli","Aug.","Sep.","Okt.","Nov.","Dez."];'
+			. 'function iso(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}'
+			. 'function zeichne(){var t=(f.querySelector("input[name=typ]:checked")||{}).value,s={woechentlich:7,zweiwoechentlich:14}[f.wiederholung.value],a=f.datum.value,b=f.wdh_bis.value;liste.innerHTML="";'
+			. 'if(t!=="training"||!s||!a||!b||b<a){box.hidden=true;f.wdh_liste.value="";return;}var d=new Date(a+"T12:00:00"),e=new Date(b+"T12:00:00"),max=new Date(d);max.setFullYear(max.getFullYear()+1);if(e>max)e=max;var n=0,k=0;'
+			. 'while(d<=e&&n<' . (int) self::MAX_SERIE . '){var v=iso(d),l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.name="wdh_daten[]";c.value=v;c.checked=!aus[v];c.onchange=function(){aus[this.value]=!this.checked;zaehle();};l.appendChild(c);l.appendChild(document.createTextNode(" "+tg[d.getDay()]+", "+d.getDate()+". "+mt[d.getMonth()]+" "+d.getFullYear()));liste.appendChild(l);n++;d.setDate(d.getDate()+s);}'
+			. 'box.hidden=false;box.style.display="";f.wdh_liste.value="1";zaehle();}'
+			. 'function zaehle(){var c=liste.querySelectorAll("input:checked").length,t=liste.querySelectorAll("input").length;anz.textContent="("+c+" von "+t+")";}'
+			. '["change","input"].forEach(function(ev){f.addEventListener(ev,function(e){if(e.target&&e.target.name==="wdh_daten[]")return;zeichne();});});zeichne();})();</script>';
 
 		// Felder je nach Art ein-/ausblenden.
 		$html .= '<script>(function(){var f=document.querySelector("#hkl-erfassen form");if(!f)return;function u(){var t=(f.querySelector("input[name=typ]:checked")||{}).value||"training";f.querySelectorAll("[data-hkl-nur]").forEach(function(e){e.style.display=e.getAttribute("data-hkl-nur")===t?"":"none";});var h=f.querySelector("select[name=halle]"),n=h&&h.value==="neu";f.querySelectorAll("[data-hkl-halle-neu]").forEach(function(e){e.style.display=n?"":"none";});}f.addEventListener("change",u);u();})();</script>';
@@ -343,6 +396,11 @@ final class HKL_Verwaltung {
 		$html .= $m['abgesagt'] ? $form( 'reaktivieren', 'Wieder ansetzen' ) : $form( 'absagen', 'Absagen', 'Diesen Termin absagen? Er erscheint dann durchgestrichen im Kalender, und niemand kann sich mehr anmelden.' );
 		if ( current_user_can( 'delete_post', $id ) ) {
 			$html .= $form( 'loeschen', 'Löschen', 'Diesen Termin wirklich löschen?' );
+			if ( '' !== $m['serie'] ) {
+				$anz   = count( HKL_Trainings::serie_termine( $m['serie'] ) );
+				$html .= $form( 'serie_loeschen_folgende', 'Ab hier löschen', 'Diesen und alle folgenden Termine dieser Serie löschen?' );
+				$html .= $form( 'serie_loeschen', 'Ganze Serie löschen (' . $anz . ')', 'Wirklich alle ' . $anz . ' Termine dieser Serie löschen? Sie landen im Papierkorb und lassen sich dort wiederherstellen.' );
+			}
 		}
 		if ( ! $m['abgesagt'] ) {
 			$arten = '';

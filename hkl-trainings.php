@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HKL Trainings
  * Description: Öffentlicher Trainingskalender mit Anmeldung für Mitglieder und Anzeige des Ausrüstungsstatus (Historische Kampfkunst Luzern).
- * Version:     2.10.3
+ * Version:     2.11.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author:      Historische Kampfkunst Luzern
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class HKL_Trainings {
 
-	const VERSION   = '2.10.3';
+	const VERSION   = '2.11.0';
 	const CPT       = 'hkl_training';
 	const CAP       = 'hkl_anmelden';
 	const ROLE      = 'hkl_mitglied';
@@ -129,6 +129,7 @@ final class HKL_Trainings {
 		add_action( 'admin_menu', array( __CLASS__, 'admin_menu' ) );
 		add_action( 'admin_post_hkl_serie', array( __CLASS__, 'handle_serie' ) );
 		add_action( 'admin_post_hkl_umbenennen', array( __CLASS__, 'handle_umbenennen' ) );
+		add_action( 'admin_post_hkl_serie_loeschen', array( __CLASS__, 'handle_serie_loeschen' ) );
 
 		add_action( 'admin_post_hkl_anmeldung', array( __CLASS__, 'handle_anmeldung' ) );
 		add_action( 'admin_post_nopriv_hkl_anmeldung', array( __CLASS__, 'handle_nopriv' ) );
@@ -194,6 +195,10 @@ final class HKL_Trainings {
 		update_option( 'hkl_trainings_version', self::VERSION );
 
 		self::register_cpt();
+		if ( ! get_option( 'hkl_serien_zugeordnet' ) ) {
+			self::serien_zuordnen();
+			update_option( 'hkl_serien_zugeordnet', '1' );
+		}
 		flush_rewrite_rules();
 	}
 
@@ -395,7 +400,116 @@ final class HKL_Trainings {
 			'typ'      => 'event' === get_post_meta( $post_id, '_hkl_typ', true ) ? 'event' : 'training',
 			'link'     => (string) get_post_meta( $post_id, '_hkl_link', true ),
 			'bis'      => (string) get_post_meta( $post_id, '_hkl_datum_bis', true ),
+			'speziell' => (bool) get_post_meta( $post_id, '_hkl_speziell', true ),
+			'serie'    => (string) get_post_meta( $post_id, '_hkl_serie', true ),
 		);
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * Serien
+	 * ------------------------------------------------------------------ */
+
+	public static function neue_serie() {
+		return substr( md5( wp_generate_uuid4() ), 0, 12 );
+	}
+
+	/** Alle Termine einer Serie (ohne Papierkorb), nach Datum sortiert. */
+	public static function serie_termine( $serie ) {
+		if ( '' === (string) $serie ) {
+			return array();
+		}
+		return get_posts(
+			array(
+				'post_type'   => self::CPT,
+				'post_status' => array( 'publish', 'pending', 'draft', 'future', 'private' ),
+				'numberposts' => -1,
+				'fields'      => 'ids',
+				'meta_key'    => '_hkl_start', // phpcs:ignore WordPress.DB.SlowDBQuery
+				'orderby'     => 'meta_value',
+				'order'       => 'ASC',
+				'meta_query'  => array( array( 'key' => '_hkl_serie', 'value' => (string) $serie ) ), // phpcs:ignore WordPress.DB.SlowDBQuery
+			)
+		);
+	}
+
+	/**
+	 * Änderung eines Termins auf weitere Termine der Serie übertragen.
+	 * $umfang: 'alle' oder 'folgende' (dieser und alle späteren). Ein geändertes Datum verschiebt die anderen Termine um gleich viele Tage.
+	 */
+	public static function serie_anwenden( $id, $daten, $titel, $alt_datum, $umfang ) {
+		$m = self::get_meta( $id );
+		if ( '' === $m['serie'] || ! in_array( $umfang, array( 'alle', 'folgende' ), true ) ) {
+			return 0;
+		}
+		$tz    = wp_timezone();
+		$a     = DateTimeImmutable::createFromFormat( '!Y-m-d', (string) $alt_datum, $tz );
+		$b     = DateTimeImmutable::createFromFormat( '!Y-m-d', (string) $daten['datum'], $tz );
+		$delta = ( $a && $b ) ? (int) round( ( $b->getTimestamp() - $a->getTimestamp() ) / DAY_IN_SECONDS ) : 0;
+		$n     = 0;
+		foreach ( self::serie_termine( $m['serie'] ) as $tid ) {
+			if ( (int) $tid === (int) $id || ! current_user_can( 'edit_post', $tid ) ) {
+				continue;
+			}
+			$tm = self::get_meta( $tid );
+			if ( 'folgende' === $umfang && $tm['datum'] < (string) $alt_datum ) {
+				continue;
+			}
+			$d = $tm['datum'];
+			if ( $delta && $d ) {
+				$dt = DateTimeImmutable::createFromFormat( '!Y-m-d', $d, $tz );
+				$d  = $dt ? $dt->modify( ( $delta > 0 ? '+' : '' ) . $delta . ' days' )->format( 'Y-m-d' ) : $d;
+			}
+			$neu             = $daten;
+			$neu['datum']    = $d;
+			$neu['abgesagt'] = $tm['abgesagt'];
+			$neu['bis']      = '';
+			wp_update_post( array( 'ID' => $tid, 'post_title' => $titel ) );
+			self::save_meta( $tid, $neu );
+			$n++;
+		}
+		return $n;
+	}
+
+	/** Ganze Serie (oder diesen und alle folgenden Termine) in den Papierkorb legen. */
+	public static function serie_loeschen( $id, $umfang = 'alle' ) {
+		$m = self::get_meta( $id );
+		if ( '' === $m['serie'] ) {
+			return 0;
+		}
+		$n = 0;
+		foreach ( self::serie_termine( $m['serie'] ) as $tid ) {
+			if ( 'folgende' === $umfang && self::get_meta( $tid )['datum'] < $m['datum'] ) {
+				continue;
+			}
+			if ( current_user_can( 'delete_post', $tid ) && wp_trash_post( $tid ) ) {
+				$n++;
+			}
+		}
+		return $n;
+	}
+
+	/** Bestehende Termine ohne Serien-Kennung zu Serien zusammenfassen (gleicher Titel, Wochentag, Beginn und Ort). */
+	public static function serien_zuordnen() {
+		$ids    = get_posts( array( 'post_type' => self::CPT, 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids' ) );
+		$gruppe = array();
+		foreach ( $ids as $id ) {
+			$m = self::get_meta( $id );
+			if ( '' !== $m['serie'] || 'event' === $m['typ'] || ! $m['datum'] ) {
+				continue;
+			}
+			$h   = self::halle( $id );
+			$key = get_post_field( 'post_title', $id ) . '|' . gmdate( 'N', strtotime( $m['datum'] ) ) . '|' . $m['beginn'] . '|' . ( $h ? $h->term_id : $m['ort'] );
+			$gruppe[ $key ][] = $id;
+		}
+		foreach ( $gruppe as $liste ) {
+			if ( count( $liste ) < 2 ) {
+				continue;
+			}
+			$s = self::neue_serie();
+			foreach ( $liste as $id ) {
+				update_post_meta( $id, '_hkl_serie', $s );
+			}
+		}
 	}
 
 	/** Startzeit als DateTimeImmutable in der Zeitzone der Website (oder null). */
@@ -433,6 +547,12 @@ final class HKL_Trainings {
 		update_post_meta( $post_id, '_hkl_link', isset( $data['link'] ) ? esc_url_raw( $data['link'], array( 'http', 'https' ) ) : '' );
 		$bis = isset( $data['bis'] ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $data['bis'] ) && $data['bis'] > $datum ? $data['bis'] : '';
 		update_post_meta( $post_id, '_hkl_datum_bis', $bis );
+		if ( isset( $data['speziell'] ) ) {
+			update_post_meta( $post_id, '_hkl_speziell', $data['speziell'] ? '1' : '' );
+		}
+		if ( isset( $data['serie'] ) ) {
+			update_post_meta( $post_id, '_hkl_serie', (string) $data['serie'] );
+		}
 		if ( isset( $data['halle'] ) ) {
 			$halle = (int) $data['halle'];
 			wp_set_object_terms( $post_id, $halle ? array( $halle ) : array(), self::TAX );
@@ -471,7 +591,17 @@ final class HKL_Trainings {
 			<tr><th><label for="hkl_hinweis">Hinweis (öffentlich)</label></th>
 				<td><input type="text" class="large-text" id="hkl_hinweis" name="hkl[hinweis]" value="<?php echo esc_attr( $m['hinweis'] ); ?>" placeholder="z.B. Schwerpunkt Langschwert, Probetraining möglich"></td></tr>
 			<tr><th>Status</th>
-				<td><label><input type="checkbox" name="hkl[abgesagt]" value="1" <?php checked( $m['abgesagt'] ); ?>> Training ist abgesagt</label></td></tr>
+				<td><label><input type="checkbox" name="hkl[abgesagt]" value="1" <?php checked( $m['abgesagt'] ); ?>> Training ist abgesagt</label><br>
+					<label><input type="hidden" name="hkl[speziell_feld]" value="1"><input type="checkbox" name="hkl[speziell]" value="1" <?php checked( $m['speziell'] ); ?>> ⭐ Speziell (im Kalender gold eingerahmt mit Stern)</label></td></tr>
+			<?php if ( '' !== $m['serie'] && 'training' === $m['typ'] ) : ?>
+				<?php $anz = count( self::serie_termine( $m['serie'] ) ); ?>
+			<tr><th>Serie</th>
+				<td><p>Dieser Termin gehört zu einer Serie mit <?php echo (int) $anz; ?> Terminen. Änderung speichern für:</p>
+					<label><input type="radio" name="hkl[umfang]" value="diesen" checked> nur diesen Termin</label><br>
+					<label><input type="radio" name="hkl[umfang]" value="folgende"> diesen und alle folgenden</label><br>
+					<label><input type="radio" name="hkl[umfang]" value="alle"> alle Termine der Serie</label>
+					<p><a class="button button-link-delete" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=hkl_serie_loeschen&id=' . $post->ID ), 'hkl_serie_loeschen_' . $post->ID ) ); ?>" onclick="return confirm('Wirklich alle <?php echo (int) $anz; ?> Termine dieser Serie löschen? Sie landen im Papierkorb.')">Ganze Serie löschen</a></p></td></tr>
+			<?php endif; ?>
 		</table>
 		<?php
 	}
@@ -508,9 +638,12 @@ final class HKL_Trainings {
 			return;
 		}
 		$in = isset( $_POST['hkl'] ) && is_array( $_POST['hkl'] ) ? wp_unslash( $_POST['hkl'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-		self::save_meta(
-			$post_id,
-			array(
+		static $laeuft = false;
+		if ( $laeuft ) {
+			return; // wp_update_post für andere Serientermine löst diesen Hook erneut aus
+		}
+		$alt_datum = self::get_meta( $post_id )['datum'];
+		$daten     = array(
 				'datum'    => isset( $in['datum'] ) ? (string) $in['datum'] : '',
 				'beginn'   => isset( $in['beginn'] ) ? (string) $in['beginn'] : '',
 				'ende'     => isset( $in['ende'] ) ? (string) $in['ende'] : '',
@@ -521,8 +654,28 @@ final class HKL_Trainings {
 				'link'     => isset( $in['link'] ) ? (string) $in['link'] : '',
 				'bis'      => isset( $in['bis'] ) ? (string) $in['bis'] : '',
 				'halle'    => isset( $in['halle'] ) ? (int) $in['halle'] : 0,
-			)
 		);
+		if ( isset( $in['speziell_feld'] ) ) {
+			$daten['speziell'] = ! empty( $in['speziell'] );
+		}
+		self::save_meta( $post_id, $daten );
+		$umfang = isset( $in['umfang'] ) ? sanitize_key( $in['umfang'] ) : '';
+		if ( in_array( $umfang, array( 'alle', 'folgende' ), true ) && 'training' === $daten['typ'] ) {
+			$laeuft = true;
+			self::serie_anwenden( $post_id, $daten, get_post_field( 'post_title', $post_id ), $alt_datum, $umfang );
+			$laeuft = false;
+		}
+	}
+
+	public static function handle_serie_loeschen() {
+		$id = isset( $_GET['id'] ) ? (int) $_GET['id'] : 0; // phpcs:ignore WordPress.Security.NonceVerification
+		check_admin_referer( 'hkl_serie_loeschen_' . $id );
+		if ( self::CPT !== get_post_type( $id ) || ! current_user_can( 'delete_post', $id ) ) {
+			wp_die( 'Keine Berechtigung.', 403 );
+		}
+		self::serie_loeschen( $id, 'alle' );
+		wp_safe_redirect( admin_url( 'edit.php?post_type=' . self::CPT ) );
+		exit;
 	}
 
 	public static function on_delete_post( $post_id ) {
@@ -622,7 +775,17 @@ final class HKL_Trainings {
 					<tr><th>Zeit</th><td><input type="time" name="beginn" required> bis <input type="time" name="ende"></td></tr>
 					<tr><th><label for="halle">Turnhalle</label></th><td><?php echo self::hallen_select( 'halle', 0, 'halle' ); // phpcs:ignore WordPress.Security.EscapeOutput ?></td></tr>
 					<tr><th>Zeitraum</th><td><input type="date" name="von" required> bis <input type="date" name="bis" required></td></tr>
+					<tr><th>Speziell</th><td><label><input type="checkbox" name="speziell" value="1"> ⭐ Alle Termine als speziell markieren</label></td></tr>
+					<tr id="hkl-vorschau-zeile" hidden><th>Termine <span id="hkl-vorschau-anz"></span></th><td><input type="hidden" name="liste" value=""><p class="description">Häkchen entfernen, um einzelne Daten auszulassen (z. B. Feiertage oder Ferien).</p><div id="hkl-vorschau" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:2px 12px;max-height:320px;overflow:auto;margin-top:6px"></div></td></tr>
 				</table>
+				<script>(function(){var f=document.currentScript.closest('form'),z=document.getElementById('hkl-vorschau-zeile'),l=document.getElementById('hkl-vorschau'),a=document.getElementById('hkl-vorschau-anz'),aus={};
+				var tg=['So','Mo','Di','Mi','Do','Fr','Sa'],mt=['Jan.','Feb.','März','Apr.','Mai','Juni','Juli','Aug.','Sep.','Okt.','Nov.','Dez.'];
+				function iso(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+				function zaehle(){a.textContent='('+l.querySelectorAll('input:checked').length+' von '+l.querySelectorAll('input').length+')';}
+				function zeichne(){var v=f.von.value,b=f.bis.value,w=+f.wochentag.value%7;l.innerHTML='';if(!v||!b||b<v){z.hidden=true;f.liste.value='';return;}
+				var d=new Date(v+'T12:00:00'),e=new Date(b+'T12:00:00'),n=0;while(d<=e&&n<120){if(d.getDay()===w){var k=iso(d),la=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.name='daten[]';c.value=k;c.checked=!aus[k];c.onchange=function(){aus[this.value]=!this.checked;zaehle();};la.appendChild(c);la.appendChild(document.createTextNode(' '+tg[d.getDay()]+', '+d.getDate()+'. '+mt[d.getMonth()]+' '+d.getFullYear()));l.appendChild(la);n++;}d.setDate(d.getDate()+1);}
+				z.hidden=false;f.liste.value='1';zaehle();}
+				['change','input'].forEach(function(ev){f.addEventListener(ev,function(e){if(e.target.name==='daten[]')return;zeichne();});});zeichne();})();</script>
 				<?php submit_button( 'Serie erstellen' ); ?>
 			</form>
 			<?php
@@ -688,9 +851,12 @@ final class HKL_Trainings {
 		if ( ! $von || ! $bis || $bis < $von ) {
 			wp_die( 'Bitte einen gültigen Zeitraum angeben.' );
 		}
-		$anzahl = 0;
+		$anzahl  = 0;
+		$serie   = self::neue_serie();
+		$mit_lst = ! empty( $p['liste'] );
+		$gewahlt = isset( $p['daten'] ) ? array_map( 'strval', (array) $p['daten'] ) : array();
 		for ( $d = $von; $d <= $bis && $anzahl < 120; $d = $d->modify( '+1 day' ) ) {
-			if ( (int) $d->format( 'N' ) !== $tag ) {
+			if ( (int) $d->format( 'N' ) !== $tag || ( $mit_lst && ! in_array( $d->format( 'Y-m-d' ), $gewahlt, true ) ) ) {
 				continue;
 			}
 			$id = wp_insert_post(
@@ -712,6 +878,8 @@ final class HKL_Trainings {
 						'abgesagt' => false,
 						'typ'      => 'training',
 						'halle'    => isset( $p['halle'] ) ? (int) $p['halle'] : 0,
+						'speziell' => ! empty( $p['speziell'] ),
+						'serie'    => $serie,
 					)
 				);
 				$anzahl++;
@@ -1017,6 +1185,11 @@ final class HKL_Trainings {
 .hkl-kalender a.hkl-chip.hkl-chip-abgesagt{background:#9e9e9e!important;opacity:.85}
 .hkl-kalender a.hkl-chip.hkl-chip-abgesagt,.hkl-kalender a.hkl-chip.hkl-chip-abgesagt *{text-decoration:line-through!important;text-decoration-thickness:2px!important}
 .hkl-chip-ich{box-shadow:inset 0 0 0 2px #fff,0 0 0 1px var(--hkl-farbe)}
+.hkl-kalender a.hkl-chip.hkl-chip-speziell{position:relative!important;padding-right:17px;box-shadow:0 0 0 2px #d4a017,inset 0 0 0 1px #fff;margin:2px 2px 4px}
+.hkl-kalender a.hkl-chip.hkl-chip-speziell.hkl-chip-ich{box-shadow:0 0 0 2px #d4a017,inset 0 0 0 2px #fff}
+.hkl-kalender .hkl-stern,.hkl-kalender a.hkl-chip .hkl-stern{position:absolute!important;top:1px;right:3px;color:#d4a017!important;font-size:14px;line-height:1;text-shadow:0 0 2px #fff,0 0 2px #fff}
+.hkl-kalender .hkl-training.hkl-speziell{position:relative!important;border:2px solid #d4a017;border-left:6px solid var(--hkl-farbe,#455a64);box-shadow:0 0 0 1px #f3d36b}
+.hkl-kalender .hkl-training.hkl-speziell .hkl-stern{top:8px!important;right:10px!important;left:auto!important;font-size:22px}
 .hkl-kalender .hkl-chip-ok{display:inline-flex!important;align-items:center;justify-content:center;width:1.25em;height:1.25em;border-radius:50%;background:#2e7d32;color:#fff!important;font-weight:700;font-size:.95em;line-height:1;margin-right:4px;box-shadow:0 0 0 2px #fff;vertical-align:-.1em}
 .hkl-kalender a.hkl-chip[data-hkl-anm]{cursor:pointer}
 .hkl-kalender a.hkl-chip.hkl-sendet{opacity:.7}
@@ -1086,7 +1259,7 @@ final class HKL_Trainings {
 .hkl-kalender button:hover,.hkl-kalender input[type=submit]:hover{filter:brightness(.88)}
 .hkl-kalender button:focus-visible{outline:3px solid #ffb300!important;outline-offset:2px}
 .hkl-kalender button[value=anmelden]{background:#2e7d32!important;border-color:#2e7d32!important}
-.hkl-kalender button[value=abmelden],.hkl-kalender button[value=loeschen]{background:#fff!important;color:#c62828!important;border-color:#c62828!important}
+.hkl-kalender button[value=abmelden],.hkl-kalender button[value=loeschen],.hkl-kalender button[value=serie_loeschen],.hkl-kalender button[value=serie_loeschen_folgende]{background:#fff!important;color:#c62828!important;border-color:#c62828!important}
 .hkl-kalender button[value=absagen]{background:#e65100!important;border-color:#e65100!important}
 .hkl-kalender button[value=reaktivieren]{background:#2e7d32!important;border-color:#2e7d32!important}
 .hkl-kalender .hkl-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -1115,6 +1288,8 @@ final class HKL_Trainings {
 			'gespeichert' => array( 'Dein Ausrüstungsstatus wurde gespeichert.', false ),
 			'termin_erstellt'     => array( '%d Termin(e) erstellt.', false ),
 			'termin_gespeichert'  => array( 'Der Termin wurde gespeichert.', false ),
+			'termin_serie_gespeichert' => array( 'Der Termin und %d weitere Termine der Serie wurden gespeichert.', false ),
+			'serie_geloescht'     => array( '%d Termine der Serie wurden gelöscht (im Backend unter Papierkorb wiederherstellbar).', false ),
 			'termin_abgesagt'     => array( 'Der Termin ist jetzt als abgesagt markiert.', false ),
 			'gast_ok'             => array( 'Der Gast ist eingetragen.', false ),
 			'vs_angemeldet'       => array( 'Das Mitglied ist angemeldet.', false ),
@@ -1377,8 +1552,9 @@ final class HKL_Trainings {
 				$ich   = isset( $ctx['meine'][ $id ] );
 				$klick = $ctx['darf'] && ! $ich && $ctx['standard'] && ! $m['abgesagt'] && self::is_open( $id );
 				$tipp  = $klick ? ' – Klicken: anmelden mit ' . self::stati()[ $ctx['standard'] ]['kurz'] : ( $ich ? ' – Du bist angemeldet' : '' );
-				$html .= '<a class="hkl-chip' . ( $m['abgesagt'] ? ' hkl-chip-abgesagt' : '' ) . ( $ich ? ' hkl-chip-ich' : '' ) . '" href="#hkl-t-' . (int) $id . '" style="' . esc_attr( self::farb_stil( $id ) ) . '" title="' . esc_attr( ( $m['beginn'] ? $m['beginn'] . ' ' : '' ) . $titel . ( $m['abgesagt'] ? ' (abgesagt)' : '' ) . $tipp ) . '"'
+				$html .= '<a class="hkl-chip' . ( $m['abgesagt'] ? ' hkl-chip-abgesagt' : '' ) . ( $ich ? ' hkl-chip-ich' : '' ) . ( $m['speziell'] ? ' hkl-chip-speziell' : '' ) . '" href="#hkl-t-' . (int) $id . '" style="' . esc_attr( self::farb_stil( $id ) ) . '" title="' . esc_attr( ( $m['beginn'] ? $m['beginn'] . ' ' : '' ) . $titel . ( $m['abgesagt'] ? ' (abgesagt)' : '' ) . $tipp ) . '"'
 					. ( $klick ? ' data-hkl-anm="' . (int) $id . '" data-hkl-n="' . esc_attr( wp_create_nonce( 'hkl_anmeldung_' . $id ) ) . '"' : '' ) . '>';
+				$html .= $m['speziell'] ? '<span class="hkl-stern" aria-label="Spezieller Termin">★</span>' : '';
 				$html .= $ich ? '<span class="hkl-chip-ok" aria-label="angemeldet">✓</span>' : '';
 				$html .= $m['beginn'] ? '<span class="hkl-chip-zeit">' . esc_html( $m['beginn'] ) . '</span> ' : '';
 				$html .= '<span class="hkl-chip-titel">' . esc_html( $titel ) . '</span>';
@@ -1429,7 +1605,7 @@ final class HKL_Trainings {
 		}
 		$darf = $ctx['darf'];
 
-		$html  = '<div id="hkl-t-' . (int) $id . '" class="hkl-training' . ( $event ? ' hkl-event' : '' ) . ( $m['abgesagt'] ? ' hkl-abgesagt' : '' ) . '" style="' . esc_attr( self::farb_stil( $id ) ) . '">';
+		$html  = '<div id="hkl-t-' . (int) $id . '" class="hkl-training' . ( $event ? ' hkl-event' : '' ) . ( $m['abgesagt'] ? ' hkl-abgesagt' : '' ) . ( $m['speziell'] ? ' hkl-speziell' : '' ) . '" style="' . esc_attr( self::farb_stil( $id ) ) . '">' . ( $m['speziell'] ? '<span class="hkl-stern" aria-label="Spezieller Termin">★</span>' : '' );
 		$html .= '<div class="hkl-kopf">';
 		if ( $event ) {
 			$html .= '<span class="hkl-typ">Event</span>';
