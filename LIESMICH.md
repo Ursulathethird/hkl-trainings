@@ -2,6 +2,12 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.14
+
+- Ermässigungen gibt es nur noch in Prozent. Bisherige fixe Beträge wurden beim Update automatisch in die gleichwertige Prozent-Ermässigung umgerechnet. Prozentbeträge werden auf 5 Rappen gerundet.
+- Das Jahr wird unter Mitglieder & Beiträge nur noch oben auf der Seite gewählt. Diese Auswahl gilt für alle Reiter, auch für «🧾 Jahresrechnung» und das Diagramm. Für die Jahresrechnung 2027 also oben 2027 wählen.
+- In der Tabelle der Jahresrechnung steht neben der Ermässigung neu der Grund.
+
 ## Neu in Version 2.13.1
 
 - Das Diagramm «Erwartete Beitragszahlungen» zeigt ab Juli das kommende Jahr (das Jahr der nächsten Jahresrechnung) und weist Mitglieder mit Eintritt unter dem Jahr aus, die nur anteilig zahlen.
@@ -10,7 +16,7 @@ Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen 
 
 **Reiter «🧾 Jahresrechnung»** unter Mitglieder & Beiträge (nur Kassier), in vier Schritten:
 
-1. **Prüfen und anpassen:** Alle aktiven Mitglieder des Jahres mit Jahresbeitrag, Zahlungsart (und ob das Mitglied sie selbst gewählt hat) sowie Ermässigung in Prozent oder fixem Betrag. Alles direkt in der Tabelle änderbar.
+1. **Prüfen und anpassen:** Alle aktiven Mitglieder des Jahres mit Jahresbeitrag, Zahlungsart (und ob das Mitglied sie selbst gewählt hat) sowie Ermässigung in Prozent. Alles direkt in der Tabelle änderbar.
 2. **Rechnungen erzeugen:** Legt die erste Beitragsrechnung je nach Zahlungsart in den Zahlungen der Mitglieder an (ganzes Jahr, 1. Semester oder 1. Quartal). Die Ampel zeigt, ob bei allen eine Rechnung eingetragen ist. Änderungen in Schritt 1 führen bereits erzeugte, noch nicht verschickte Rechnungen automatisch nach.
 3. **Text und Versandzeitpunkt:** Betreff und Text mit Platzhaltern ({vorname}, {jahresbeitrag}, {rechnungen}, {link} usw.), Datum und Uhrzeit. «Testmail an mich» zeigt, wie die Mail bei einem bestimmten Mitglied aussieht.
 4. **Scharf stellen:** Erst danach verschickt die Website die Mails automatisch zum gewählten Zeitpunkt (Standard 1. Januar, 08:00). Scharf stellen geht nur, wenn bei allen Rechnungen eingetragen sind und keine Testrechnung mehr vorhanden ist. «Versand stoppen» ist bis zum Versand möglich.
@@ -259,4 +265,4 @@ Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
 - Wird ein Training gelöscht, werden seine Anmeldungen mitgelöscht. Wird ein Benutzer gelöscht, ebenso.
 - Die Daten liegen in der Tabelle `wp_hkl_anmeldungen` (Präfix je nach Installation). Beim Deaktivieren bleibt alles erhalten.
 - Datum und Monatsnamen sind fix auf Deutsch, unabhängig von der Spracheinstellung.
-- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.13.1). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
+- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.14.0). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.

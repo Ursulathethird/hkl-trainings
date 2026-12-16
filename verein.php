@@ -44,6 +44,23 @@ final class HKL_Verein {
 		if ( false === get_option( self::OPT_STD ) ) {
 			update_option( self::OPT_STD, '360' );
 		}
+		// Feste Beträge in Ermässigung in Prozent umrechnen (es gibt nur noch Prozent).
+		if ( ! get_option( 'hkl_fix_zu_prozent' ) ) {
+			$std = self::std();
+			foreach ( get_users( array( 'meta_key' => self::META_BEITRAG, 'fields' => array( 'ID' ) ) ) as $u ) { // phpcs:ignore WordPress.DB.SlowDBQuery
+				$fix = get_user_meta( $u->ID, self::META_BEITRAG, true );
+				if ( '' !== $fix && is_numeric( $fix ) && $std > 0 ) {
+					$proz = round( max( 0, min( 100, ( 1 - (float) $fix / $std ) * 100 ) ), 4 );
+					if ( $proz > 0 ) {
+						update_user_meta( $u->ID, self::META_PROZENT, (string) $proz );
+					} else {
+						delete_user_meta( $u->ID, self::META_PROZENT );
+					}
+				}
+				delete_user_meta( $u->ID, self::META_BEITRAG );
+			}
+			update_option( 'hkl_fix_zu_prozent', '1' );
+		}
 		if ( false === get_option( self::OPT_FAELLIG ) ) {
 			update_option( self::OPT_FAELLIG, '01-31' );
 		}
@@ -205,7 +222,7 @@ final class HKL_Verein {
 		if ( '' !== $ind && false !== $ind && is_numeric( $ind ) ) {
 			return (float) $ind;
 		}
-		return $proz > 0 ? round( self::std() * ( 100 - min( 100, $proz ) ) / 100, 2 ) : self::std();
+		return $proz > 0 ? round( self::std() * ( 100 - min( 100, $proz ) ) / 100 * 20 ) / 20 : self::std();
 	}
 
 	public static function prozent_text( $p ) {
@@ -223,7 +240,7 @@ final class HKL_Verein {
 			$betrag  = (float) $ind;
 			$hinweis = trim( 'Ermässigt ' . $grund );
 		} elseif ( $proz > 0 ) {
-			$betrag  = round( self::std() * ( 100 - min( 100, $proz ) ) / 100, 2 );
+			$betrag  = round( self::std() * ( 100 - min( 100, $proz ) ) / 100 * 20 ) / 20;
 			$hinweis = trim( 'Ermässigung ' . self::prozent_text( $proz ) . ' ' . $grund );
 		} else {
 			$betrag = self::std();
@@ -406,12 +423,7 @@ final class HKL_Verein {
 		if ( null !== $status && array_key_exists( $status, self::stati() ) ) {
 			update_user_meta( $uid, self::META_STATUS, '' === $status ? 'kein' : $status );
 		}
-		$beitrag = trim( self::p( 'beitrag' ) );
-		if ( '' === $beitrag ) {
-			delete_user_meta( $uid, self::META_BEITRAG );
-		} elseif ( null !== self::betrag( $beitrag ) ) {
-			update_user_meta( $uid, self::META_BEITRAG, (string) self::betrag( $beitrag ) );
-		}
+		delete_user_meta( $uid, self::META_BEITRAG ); // nur noch Ermässigung in Prozent
 		$proz = str_replace( array( '%', ',', ' ' ), array( '', '.', '' ), self::p( 'prozent' ) );
 		if ( is_numeric( $proz ) && (float) $proz > 0 && (float) $proz <= 100 ) {
 			update_user_meta( $uid, self::META_PROZENT, (string) (float) $proz );
@@ -695,7 +707,7 @@ final class HKL_Verein {
 		$html .= '<div class="karte"><span class="t">Überfällig (heute)</span><b class="' . ( $ueber ? 'offen' : 'ok' ) . '">' . ( $ueber ? esc_html( HKL_Zahlungen::chf( array_sum( wp_list_pluck( $ueber, 'betrag' ) ) ) ) : '✓ nichts' ) . '</b><small>' . count( $ueber ) . ' Rechnungen</small></div>';
 		$html .= '<div class="karte"><span class="t">Ergebnis ' . (int) $wahl . '</span><b class="' . ( $rech['ergebnis'] >= 0 ? 'ok' : 'offen' ) . '">' . esc_html( HKL_Zahlungen::chf( $rech['ergebnis'] ) ) . '</b><small>Einnahmen ' . esc_html( HKL_Zahlungen::chf( $rech['total_e'] ) ) . ' · Ausgaben ' . esc_html( HKL_Zahlungen::chf( $rech['total_a'] ) ) . '</small></div>';
 		$html .= '</div>';
-		$html .= HKL_Jahresrechnung::diagramm( max( $wahl, HKL_Jahresrechnung::standard_jahr() ) );
+		$html .= HKL_Jahresrechnung::diagramm( $wahl );
 
 		// Reiter.
 		$html .= '<div class="tabs" role="tablist"><button type="button" data-tab="mitglieder" class="an">👥 Mitglieder</button><button type="button" data-tab="ueberfaellig">⚠️ Überfällig' . ( $ueber ? ' (' . count( $ueber ) . ')' : '' ) . '</button><button type="button" data-tab="kasse">📒 Einnahmen &amp; Ausgaben</button><button type="button" data-tab="jr">🧾 Jahresrechnung</button><button type="button" data-tab="posten">➕ Posten / Gutschrift</button><button type="button" data-tab="einst">⚙️ Einstellungen</button></div>';
@@ -794,9 +806,8 @@ final class HKL_Verein {
 				}
 
 				// Beitrag und Angaben.
-				$html .= '<details class="aktion"><summary>⚙️ Beitrag, Ermässigung und Zahlungsrhythmus</summary><div class="box">' . self::form_start( 'hkl_v_mitglied', 'hkl_v_mitglied_' . $u->ID ) . '<input type="hidden" name="user_id" value="' . (int) $u->ID . '">';
-				$html .= '<div class="zeile"><label>Jahresbeitrag CHF (leer = ' . esc_html( number_format( $std, 0, '.', "'" ) ) . ')<input name="beitrag" inputmode="decimal" size="8" value="' . esc_attr( $erm ? $ind : '' ) . '"></label>';
-				$html .= '<label>oder Ermässigung %<input name="prozent" inputmode="decimal" size="5" value="' . esc_attr( $proz > 0 ? self::prozent_text( $proz ) : '' ) . '" placeholder="z.B. 50"></label>';
+				$html .= '<details class="aktion"><summary>⚙️ Ermässigung und Zahlungsrhythmus</summary><div class="box">' . self::form_start( 'hkl_v_mitglied', 'hkl_v_mitglied_' . $u->ID ) . '<input type="hidden" name="user_id" value="' . (int) $u->ID . '">';
+				$html .= '<div class="zeile"><label>Ermässigung %<input name="prozent" inputmode="decimal" size="5" value="' . esc_attr( $proz > 0 ? self::prozent_text( $proz ) : '' ) . '" placeholder="z.B. 50"></label>';
 				$html .= '<label>Grund<input name="notiz" size="18" value="' . esc_attr( get_user_meta( $u->ID, self::META_NOTIZ, true ) ) . '" placeholder="z.B. Student"></label>';
 				$html .= '<label>Zahlt<select name="rhythmus">';
 				foreach ( array( 'jahr' => 'jährlich', 'semester' => 'halbjährlich', 'quartal' => 'vierteljährlich' ) as $k => $l ) {
@@ -831,7 +842,7 @@ final class HKL_Verein {
 		$html .= '<div class="tab" id="tab-kasse"><div class="karte">' . HKL_Kasse::abschnitt_buchungen( $wahl ) . '</div></div>';
 
 		/* --- Reiter Jahresrechnung --- */
-		$html .= '<div class="tab" id="tab-jr"><div class="karte">' . HKL_Jahresrechnung::abschnitt() . '</div></div>';
+		$html .= '<div class="tab" id="tab-jr"><div class="karte">' . HKL_Jahresrechnung::abschnitt( $wahl ) . '</div></div>';
 
 		/* --- Reiter Posten erfassen --- */
 		$html .= '<div class="tab" id="tab-posten"><div class="karte"><h3 id="hkl-neu" style="margin-top:0!important">Bestellung, anderen Posten oder Gutschrift erfassen</h3>' . self::form_start( 'hkl_v_neu', 'hkl_v_neu' );

@@ -288,8 +288,8 @@ final class HKL_Jahresrechnung {
 
 	private static function zurueck( $msg, $jahr, $n = null ) {
 		$url = wp_get_referer() ? wp_get_referer() : home_url( '/' );
-		$url = remove_query_arg( array( 'hkl_msg', 'hkl_n' ), strtok( $url, '#' ) );
-		$arg = array( 'hkl_msg' => $msg, 'jr' => (int) $jahr );
+		$url = remove_query_arg( array( 'hkl_msg', 'hkl_n', 'jr' ), strtok( $url, '#' ) );
+		$arg = array( 'hkl_msg' => $msg, 'jahr' => (int) $jahr );
 		if ( null !== $n ) {
 			$arg['hkl_n'] = (int) $n;
 		}
@@ -317,12 +317,7 @@ final class HKL_Jahresrechnung {
 			} else {
 				delete_user_meta( $id, HKL_Verein::META_PROZENT );
 			}
-			$fix = str_replace( array( 'CHF', "'", ' ', ',' ), array( '', '', '', '.' ), (string) ( isset( $p['fix'][ $id ] ) ? $p['fix'][ $id ] : '' ) );
-			if ( '' === $fix ) {
-				delete_user_meta( $id, HKL_Verein::META_BEITRAG );
-			} elseif ( is_numeric( $fix ) && (float) $fix >= 0 ) {
-				update_user_meta( $id, HKL_Verein::META_BEITRAG, (string) round( (float) $fix, 2 ) );
-			}
+			delete_user_meta( $id, HKL_Verein::META_BEITRAG ); // nur noch Ermässigung in Prozent
 			if ( isset( $p['notiz'][ $id ] ) ) {
 				update_user_meta( $id, HKL_Verein::META_NOTIZ, sanitize_text_field( $p['notiz'][ $id ] ) );
 			}
@@ -487,8 +482,8 @@ final class HKL_Jahresrechnung {
 	}
 
 	/** Reiter «Jahresrechnung» in Mitglieder & Beiträge. */
-	public static function abschnitt() {
-		$jahr = isset( $_GET['jr'] ) ? max( 2020, min( 2100, (int) $_GET['jr'] ) ) : self::standard_jahr(); // phpcs:ignore WordPress.Security.NonceVerification
+	public static function abschnitt( $jahr ) {
+		$jahr = (int) $jahr;
 		$o    = self::opt( $jahr );
 		$z    = self::zeilen( $jahr );
 		$lock = self::gesperrt( $o );
@@ -497,20 +492,9 @@ final class HKL_Jahresrechnung {
 		$test = count( array_filter( $z, function ( $r ) { return $r['test']; } ) );
 		$gesendet = count( array_filter( $z, function ( $r ) { return '' !== $r['mail']; } ) );
 		$ts   = self::zeitpunkt( $o );
-		$jetzt = (int) current_time( 'Y' );
 
 		$html  = '<div id="hkl-jr">';
-		$html .= '<div class="kopfzeile" style="justify-content:space-between"><h3 style="margin:0!important">🧾 Jahresrechnung ' . (int) $jahr . '</h3><form method="get" action="#hkl-jr">';
-		foreach ( $_GET as $k => $v ) { // phpcs:ignore WordPress.Security.NonceVerification
-			if ( is_string( $v ) && ! in_array( $k, array( 'jr', 'hkl_msg', 'hkl_n' ), true ) ) {
-				$html .= '<input type="hidden" name="' . esc_attr( $k ) . '" value="' . esc_attr( wp_unslash( $v ) ) . '">';
-			}
-		}
-		$html .= '<select name="jr" onchange="this.form.submit()">';
-		foreach ( array( $jetzt + 1, $jetzt ) as $j ) {
-			$html .= '<option value="' . (int) $j . '"' . selected( $j, $jahr, false ) . '>' . (int) $j . '</option>';
-		}
-		$html .= '</select></form></div>';
+		$html .= '<h3 style="margin:0 0 8px!important">🧾 Jahresrechnung ' . (int) $jahr . ' <small class="grau" style="font-weight:400">(Jahr oben auf der Seite wählen)</small></h3>';
 
 		// Status.
 		if ( $o['fertig'] ) {
@@ -523,12 +507,11 @@ final class HKL_Jahresrechnung {
 		}
 
 		// Schritt 1: Übersicht und Anpassungen.
-		$html .= '<div class="jr-schritt"><span class="jr-nr">1</span><div style="flex:1;min-width:0"><strong>Mitglieder, Beiträge und Zahlungsart prüfen</strong><br><small>Prozent oder fixer Betrag ändern den Jahresbeitrag. Zahlungsart «nicht gewählt» heisst: Das Mitglied hat unter «Meine Zahlungen» noch nichts angegeben, es gilt jährlich.</small>';
-		$html .= self::form( 'anpassen', $jahr ) . '<div class="tabelle"><table class="jr-tab"><thead><tr><th>Mitglied</th><th>Zahlungsart</th><th>Ermässigung %</th><th>oder fix CHF</th><th class="r">Jahresbeitrag</th><th>Rechnung ' . (int) $jahr . '</th></tr></thead><tbody>';
+		$html .= '<div class="jr-schritt"><span class="jr-nr">1</span><div style="flex:1;min-width:0"><strong>Mitglieder, Beiträge und Zahlungsart prüfen</strong><br><small>Die Ermässigung in Prozent ändert den Jahresbeitrag. Zahlungsart «nicht gewählt» heisst: Das Mitglied hat unter «Meine Zahlungen» noch nichts angegeben, es gilt jährlich.</small>';
+		$html .= self::form( 'anpassen', $jahr ) . '<div class="tabelle"><table class="jr-tab"><thead><tr><th>Mitglied</th><th>Zahlungsart</th><th>Ermässigung %</th><th>Grund</th><th class="r">Jahresbeitrag</th><th>Rechnung ' . (int) $jahr . '</th></tr></thead><tbody>';
 		foreach ( $z as $r ) {
 			$u     = $r['u'];
 			$proz  = (float) get_user_meta( $u->ID, HKL_Verein::META_PROZENT, true );
-			$fix   = get_user_meta( $u->ID, HKL_Verein::META_BEITRAG, true );
 			$html .= '<tr><td><strong>' . esc_html( HKL_Verein::name( $u ) ) . '</strong>' . ( $r['hinweis'] ? '<br><small>' . esc_html( $r['hinweis'] ) . '</small>' : '' ) . '</td>';
 			$html .= '<td><select name="rh[' . (int) $u->ID . ']"' . disabled( $lock, true, false ) . '>';
 			foreach ( array( 'jahr' => 'jährlich', 'semester' => 'halbjährlich', 'quartal' => 'vierteljährlich' ) as $k => $l ) {
@@ -536,7 +519,7 @@ final class HKL_Jahresrechnung {
 			}
 			$html .= '</select>' . ( $r['gewaehlt'] ? '<br><small class="ok">vom Mitglied gewählt</small>' : '<br><small class="grau">nicht gewählt</small>' ) . '</td>';
 			$html .= '<td><input name="proz[' . (int) $u->ID . ']" inputmode="decimal" value="' . esc_attr( $proz > 0 ? HKL_Verein::prozent_text( $proz ) : '' ) . '" placeholder="–"' . disabled( $lock, true, false ) . '></td>';
-			$html .= '<td><input name="fix[' . (int) $u->ID . ']" inputmode="decimal" value="' . esc_attr( '' !== $fix && false !== $fix ? $fix : '' ) . '" placeholder="–"' . disabled( $lock, true, false ) . '></td>';
+			$html .= '<td><input name="notiz[' . (int) $u->ID . ']" style="width:120px" value="' . esc_attr( get_user_meta( $u->ID, HKL_Verein::META_NOTIZ, true ) ) . '" placeholder="z.B. Student"' . disabled( $lock, true, false ) . '></td>';
 			$html .= '<td class="r">' . esc_html( HKL_Zahlungen::chf( $r['betrag'] ) ) . '</td><td>';
 			if ( $r['rs'] ) {
 				foreach ( $r['rs'] as $x ) {
