@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HKL Trainings
  * Description: Öffentlicher Trainingskalender mit Anmeldung für Mitglieder und Anzeige des Ausrüstungsstatus (Historische Kampfkunst Luzern).
- * Version:     2.16.1
+ * Version:     2.16.2
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author:      Historische Kampfkunst Luzern
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class HKL_Trainings {
 
-	const VERSION   = '2.16.1';
+	const VERSION   = '2.16.2';
 	const CPT       = 'hkl_training';
 	const CAP       = 'hkl_anmelden';
 	const ROLE      = 'hkl_mitglied';
@@ -1199,7 +1199,9 @@ final class HKL_Trainings {
 .hkl-kalender .hkl-li-abgesagt .hkl-li-titel{text-decoration:line-through;color:#888!important}
 .hkl-kalender .hkl-li-det{margin:4px 0 10px 12px}
 @media (max-width:600px){.hkl-kalender button.hkl-li{grid-template-columns:5.5em 3em 1fr auto;font-size:.9em;gap:6px}}
-.hkl-kalender .hkl-info-unten .hkl-info .hkl-info-pop{left:auto;right:0}
+.hkl-kalender .hkl-info-unten{align-items:flex-start}
+.hkl-kalender .hkl-info-unten .hkl-info{display:flex!important;flex-direction:column;align-items:flex-end}
+.hkl-kalender .hkl-info-unten .hkl-info .hkl-info-pop{position:static!important;margin-top:6px;max-height:none!important;overflow:visible!important;text-align:left}
 .hkl-kalender .hkl-training,.hkl-kalender .hkl-verwaltung,.hkl-kalender .hkl-meldung{max-width:none}
 .hkl-monat{margin:1.6em 0 .6em;font-size:1.2em}
 .hkl-training{border:1px solid #ddd;border-left:6px solid var(--hkl-farbe,#455a64);border-radius:8px;padding:12px 14px;margin:0 0 10px;background:#fff}
