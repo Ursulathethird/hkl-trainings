@@ -2,6 +2,14 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.16: Zahlungsabgleich
+
+Neuer Reiter **«💳 Zahlungseingänge»** unter Mitglieder & Beiträge (nur Kassier). Es wird nie Geld bewegt, das Plugin liest nur Zahlungseingänge und markiert Rechnungen als bezahlt.
+
+- **Automatisch aus dem Vereins-Gmail:** Ein kleines Google-Apps-Script (Vorlage im Reiter unter «Automatik im Gmail einrichten», mit Adresse und Schlüssel schon ausgefüllt) liest alle 15 Minuten die TWINT- und LUKB-Benachrichtigungen und meldet sie der Website. Bearbeitete Mails bekommen im Gmail das Label «HKL-abgeglichen».
+- **Zuordnung:** Steht die Rechnungsnummer in der Zahlung (TWINT-Nachricht «HKL123 …», QR-Referenz oder RF-Referenz) und stimmt der Betrag, wird die Rechnung automatisch als bezahlt markiert. Sonst schlägt das Plugin eine Rechnung vor (gleicher Betrag, wenn möglich gleicher Name), und du bestätigst mit «Verbuchen» oder wählst «Ignorieren». «Rückgängig» setzt eine Rechnung wieder auf offen.
+- **camt.054 / camt.053:** Kontoauszug-Dateien aus dem LUKB E-Banking (XML oder ZIP) lassen sich hochladen. Bereits bekannte Zahlungen werden übersprungen.
+
 ## Neu in Version 2.15
 
 - **Titelvorschläge:** Beim Erfassen oder Bearbeiten eines Termins erscheinen «Langes Messer» und «Langschwert» als Vorschlag, sobald man etwas Ähnliches tippt (z.B. «mes», «lang», «schwert»). Danach folgen bisher verwendete Titel. Auswahl per Klick oder Pfeiltasten und Enter.
@@ -278,4 +286,4 @@ Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
 - Wird ein Training gelöscht, werden seine Anmeldungen mitgelöscht. Wird ein Benutzer gelöscht, ebenso.
 - Die Daten liegen in der Tabelle `wp_hkl_anmeldungen` (Präfix je nach Installation). Beim Deaktivieren bleibt alles erhalten.
 - Datum und Monatsnamen sind fix auf Deutsch, unabhängig von der Spracheinstellung.
-- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.15.0). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
+- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.16.0). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
