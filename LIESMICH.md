@@ -2,6 +2,21 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.13: Jahresrechnung, Zahlungsvorschau und Gutschriften
+
+**Reiter «🧾 Jahresrechnung»** unter Mitglieder & Beiträge (nur Kassier), in vier Schritten:
+
+1. **Prüfen und anpassen:** Alle aktiven Mitglieder des Jahres mit Jahresbeitrag, Zahlungsart (und ob das Mitglied sie selbst gewählt hat) sowie Ermässigung in Prozent oder fixem Betrag. Alles direkt in der Tabelle änderbar.
+2. **Rechnungen erzeugen:** Legt die erste Beitragsrechnung je nach Zahlungsart in den Zahlungen der Mitglieder an (ganzes Jahr, 1. Semester oder 1. Quartal). Die Ampel zeigt, ob bei allen eine Rechnung eingetragen ist. Änderungen in Schritt 1 führen bereits erzeugte, noch nicht verschickte Rechnungen automatisch nach.
+3. **Text und Versandzeitpunkt:** Betreff und Text mit Platzhaltern ({vorname}, {jahresbeitrag}, {rechnungen}, {link} usw.), Datum und Uhrzeit. «Testmail an mich» zeigt, wie die Mail bei einem bestimmten Mitglied aussieht.
+4. **Scharf stellen:** Erst danach verschickt die Website die Mails automatisch zum gewählten Zeitpunkt (Standard 1. Januar, 08:00). Scharf stellen geht nur, wenn bei allen Rechnungen eingetragen sind und keine Testrechnung mehr vorhanden ist. «Versand stoppen» ist bis zum Versand möglich.
+
+Versendet wird über den Mailversand von WordPress. Damit die Mails über euren Gmail-Account gehen, das Plugin «WP Mail SMTP» mit Gmail einrichten und mit «Testmail an mich» prüfen.
+
+**Diagramm «Erwartete Beitragszahlungen»** oben in Mitglieder & Beiträge: zeigt pro Monat, wie viel Prozent der Beiträge erwartet werden. Es rechnet bei jedem Aufruf neu, passt sich also an, wenn Mitglieder ihren Zahlungsrhythmus ändern, pausieren oder austreten.
+
+**Gutschriften:** Im Reiter «➕ Posten / Gutschrift» «Gutschrift» wählen, z. B. für Rückzahlungen oder Entlohnungen. Das Mitglied sieht sie unter «Meine Zahlungen» als «Deine Gutschriften». Mit «✓ Ausbezahlt / verrechnet» abschliessen. In der Jahresrechnung erscheinen ausbezahlte Gutschriften als Aufwand «Gutschriften an Mitglieder».
+
 ## Neu in Version 2.12: Kalender neu bedienen
 
 - **Monat oder Liste:** Oben rechts wechselst du mit «📅 Monat» und «☰ Liste» zwischen den Ansichten.
@@ -240,4 +255,4 @@ Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
 - Wird ein Training gelöscht, werden seine Anmeldungen mitgelöscht. Wird ein Benutzer gelöscht, ebenso.
 - Die Daten liegen in der Tabelle `wp_hkl_anmeldungen` (Präfix je nach Installation). Beim Deaktivieren bleibt alles erhalten.
 - Datum und Monatsnamen sind fix auf Deutsch, unabhängig von der Spracheinstellung.
-- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.12.0). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
+- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.13.0). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.

@@ -333,7 +333,7 @@ final class HKL_Zahlungen {
 	public static function offen_summe( $email ) {
 		global $wpdb;
 		$t = self::table();
-		return (float) $wpdb->get_var( $wpdb->prepare( "SELECT SUM(betrag) FROM {$t} WHERE email = %s AND bezahlt_am IS NULL", strtolower( $email ) ) ); // phpcs:ignore WordPress.DB
+		return (float) $wpdb->get_var( $wpdb->prepare( "SELECT SUM(betrag) FROM {$t} WHERE email = %s AND bezahlt_am IS NULL AND betrag > 0", strtolower( $email ) ) ); // phpcs:ignore WordPress.DB
 	}
 
 	public static function shortcode() {
@@ -344,7 +344,8 @@ final class HKL_Zahlungen {
 		$t     = self::table();
 		$email = strtolower( wp_get_current_user()->user_email );
 		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE email = %s ORDER BY bezahlt_am IS NULL DESC, faellig DESC, id DESC", $email ) ); // phpcs:ignore WordPress.DB
-		$offen = array_filter( $rows, function ( $r ) { return ! $r->bezahlt_am; } );
+		$offen = array_filter( $rows, function ( $r ) { return ! $r->bezahlt_am && (float) $r->betrag >= 0; } );
+		$gut   = array_filter( $rows, function ( $r ) { return ! $r->bezahlt_am && (float) $r->betrag < 0; } );
 		$bez   = array_filter( $rows, function ( $r ) { return (bool) $r->bezahlt_am; } );
 		$summe = array_sum( wp_list_pluck( $offen, 'betrag' ) );
 
@@ -378,10 +379,17 @@ final class HKL_Zahlungen {
 				$html .= '<div class="info">' . esc_html( $info ) . '</div>';
 			}
 		}
+		if ( $gut ) {
+			$html .= '<h4 style="margin:16px 0 4px">💚 Deine Gutschriften</h4><table><tbody>';
+			foreach ( $gut as $r ) {
+				$html .= '<tr><td>' . esc_html( $r->bezeichnung ) . ( $r->notiz ? '<br><small>' . esc_html( $r->notiz ) . '</small>' : '' ) . '</td><td class="r" style="color:#2e7d32!important;font-weight:700">' . esc_html( self::chf( abs( (float) $r->betrag ) ) ) . '</td></tr>';
+			}
+			$html .= '</tbody></table><p><small>Der Verein zahlt dir diesen Betrag aus oder verrechnet ihn mit einer nächsten Rechnung. Der Kassier meldet sich bei dir.</small></p>';
+		}
 		if ( $bez ) {
 			$html .= '<details><summary>Bezahlt (' . count( $bez ) . ')</summary><table><tbody>';
 			foreach ( $bez as $r ) {
-				$html .= '<tr><td>' . esc_html( $r->bezeichnung ) . ( $r->notiz ? '<br><small>' . esc_html( $r->notiz ) . '</small>' : '' ) . '</td><td>✅ ' . esc_html( wp_date( 'd.m.Y', strtotime( $r->bezahlt_am . ' 12:00' ) ) ) . '</td><td class="r">' . esc_html( self::chf( $r->betrag ) ) . '</td></tr>';
+				$html .= '<tr><td>' . esc_html( $r->bezeichnung ) . ( $r->notiz ? '<br><small>' . esc_html( $r->notiz ) . '</small>' : '' ) . '</td><td>✅ ' . esc_html( wp_date( 'd.m.Y', strtotime( $r->bezahlt_am . ' 12:00' ) ) ) . '</td><td class="r">' . ( (float) $r->betrag < 0 ? 'Gutschrift ' . esc_html( self::chf( abs( (float) $r->betrag ) ) ) : esc_html( self::chf( $r->betrag ) ) ) . '</td></tr>';
 			}
 			$html .= '</tbody></table></details>';
 		}

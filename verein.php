@@ -381,9 +381,10 @@ final class HKL_Verein {
 				break;
 			case 'aendern':
 				$b = self::betrag( self::p( 'betrag' ) );
-				if ( null === $b || $b < 0 ) {
+				if ( null === $b ) {
 					self::zurueck( 'betrag', $anker );
 				}
+				$b = (float) $r->betrag < 0 ? -abs( $b ) : abs( $b ); // Gutschrift bleibt Gutschrift
 				$wpdb->update( $t, array( 'betrag' => $b, 'notiz' => self::p( 'notiz' ), 'updated_at' => $jetzt ), array( 'id' => $id ) );
 				break;
 			case 'loeschen':
@@ -444,6 +445,11 @@ final class HKL_Verein {
 		self::pruefen( 'hkl_v_neu' );
 		$bez    = self::p( 'bezeichnung' );
 		$betrag = self::betrag( self::p( 'betrag' ) );
+		$gut    = 'gutschrift' === self::p( 'art' );
+		if ( $gut && null !== $betrag ) {
+			$betrag = -abs( $betrag );
+			$bez    = preg_match( '/^gutschrift/i', $bez ) ? $bez : 'Gutschrift: ' . $bez;
+		}
 		$faell  = self::p( 'faellig' );
 		$faell  = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $faell ) ? $faell : gmdate( 'Y-m-d', strtotime( current_time( 'Y-m-d' ) . ' +30 days' ) );
 		$ids    = isset( $_POST['mitglieder'] ) ? array_map( 'intval', (array) $_POST['mitglieder'] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification
@@ -467,7 +473,7 @@ final class HKL_Verein {
 			}
 			$n++;
 		}
-		self::zurueck( 'neu_' . $n, 'hkl-neu' );
+		self::zurueck( ( $gut ? 'gut_' : 'neu_' ) . $n, 'hkl-neu' );
 	}
 
 	public static function handle_einstellungen() {
@@ -540,7 +546,7 @@ final class HKL_Verein {
 		$soll = 0.0;
 		$ist  = 0.0;
 		foreach ( $rows as $r ) {
-			if ( ! preg_match( '/beitrag/i', $r->bezeichnung ) ) {
+			if ( ! preg_match( '/beitrag/i', $r->bezeichnung ) || (float) $r->betrag < 0 ) {
 				continue;
 			}
 			$j = preg_match( '/\b(20\d\d)\b/', $r->bezeichnung, $m ) ? (int) $m[1] : (int) substr( (string) $r->faellig, 0, 4 );
@@ -622,6 +628,8 @@ final class HKL_Verein {
 			. '.hkl-vs .stwahl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px}.hkl-vs .stwahl button{background:#fff!important;color:#1f1f1f!important;border:1px solid #c4c9cf!important}.hkl-vs .stwahl button.an{color:#fff!important}'
 			. '.hkl-vs .werkzeug{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 10px}.hkl-vs .werkzeug input[type=search]{flex:1;min-width:180px}'
 			. '.hkl-vs .tabelle{overflow-x:auto;-webkit-overflow-scrolling:touch}'
+			. HKL_Jahresrechnung::css()
+			. '.hkl-vs .gutschrift{color:#2e7d32!important;font-weight:600}'
 			. '@media(max-width:700px){.hkl-vs .zeile-k{grid-template-columns:minmax(0,1fr) 84px 92px;padding:10px}.hkl-vs .mob-weg{display:none!important}.hkl-vs .kpis{grid-template-columns:1fr 1fr;gap:8px}.hkl-vs .kpis .karte{padding:10px 12px}.hkl-vs .kpis b{font-size:1.1em}.hkl-vs .kpis small{font-size:12px}.hkl-vs .innen{padding:6px 10px 14px}.hkl-vs td,.hkl-vs th{padding:6px 4px;font-size:13px}.hkl-vs .stwahl button{padding:6px 9px}}';
 
 		$html = '<style>' . $css . '</style><div class="hkl-vs">';
@@ -636,10 +644,14 @@ final class HKL_Verein {
 			'buchung_fehlt' => array( 'Bitte Datum, Kategorie und einen Betrag grösser als 0 angeben.', false ),
 			'bilanz_ok'     => array( 'Bilanzwerte gespeichert.', true ),
 		);
+		$meld += HKL_Jahresrechnung::meldungen();
+		$meld_n = isset( $_GET['hkl_n'] ) ? (int) $_GET['hkl_n'] : 0; // phpcs:ignore WordPress.Security.NonceVerification
 		if ( isset( $meld[ $msg ] ) ) {
-			$html .= '<div class="msg' . ( $meld[ $msg ][1] ? '' : ' f' ) . '">' . esc_html( $meld[ $msg ][0] ) . '</div>';
+			$html .= '<div class="msg' . ( $meld[ $msg ][1] ? '' : ' f' ) . '">' . esc_html( sprintf( $meld[ $msg ][0], $meld_n ) ) . '</div>';
 		} elseif ( preg_match( '/^neu_(\d+)$/', $msg, $m ) ) {
 			$html .= '<div class="msg">' . (int) $m[1] . ' Posten erfasst.</div>';
+		} elseif ( preg_match( '/^gut_(\d+)$/', $msg, $m ) ) {
+			$html .= '<div class="msg">' . (int) $m[1] . ' Gutschrift(en) erfasst. Sie erscheinen bei den Mitgliedern unter «Meine Zahlungen».</div>';
 		}
 
 		// Daten pro Mitglied für das gewählte Jahr.
@@ -683,9 +695,10 @@ final class HKL_Verein {
 		$html .= '<div class="karte"><span class="t">Überfällig (heute)</span><b class="' . ( $ueber ? 'offen' : 'ok' ) . '">' . ( $ueber ? esc_html( HKL_Zahlungen::chf( array_sum( wp_list_pluck( $ueber, 'betrag' ) ) ) ) : '✓ nichts' ) . '</b><small>' . count( $ueber ) . ' Rechnungen</small></div>';
 		$html .= '<div class="karte"><span class="t">Ergebnis ' . (int) $wahl . '</span><b class="' . ( $rech['ergebnis'] >= 0 ? 'ok' : 'offen' ) . '">' . esc_html( HKL_Zahlungen::chf( $rech['ergebnis'] ) ) . '</b><small>Einnahmen ' . esc_html( HKL_Zahlungen::chf( $rech['total_e'] ) ) . ' · Ausgaben ' . esc_html( HKL_Zahlungen::chf( $rech['total_a'] ) ) . '</small></div>';
 		$html .= '</div>';
+		$html .= HKL_Jahresrechnung::diagramm( $wahl );
 
 		// Reiter.
-		$html .= '<div class="tabs" role="tablist"><button type="button" data-tab="mitglieder" class="an">👥 Mitglieder</button><button type="button" data-tab="ueberfaellig">⚠️ Überfällig' . ( $ueber ? ' (' . count( $ueber ) . ')' : '' ) . '</button><button type="button" data-tab="kasse">📒 Einnahmen &amp; Ausgaben</button><button type="button" data-tab="posten">➕ Posten erfassen</button><button type="button" data-tab="einst">⚙️ Einstellungen</button></div>';
+		$html .= '<div class="tabs" role="tablist"><button type="button" data-tab="mitglieder" class="an">👥 Mitglieder</button><button type="button" data-tab="ueberfaellig">⚠️ Überfällig' . ( $ueber ? ' (' . count( $ueber ) . ')' : '' ) . '</button><button type="button" data-tab="kasse">📒 Einnahmen &amp; Ausgaben</button><button type="button" data-tab="jr">🧾 Jahresrechnung</button><button type="button" data-tab="posten">➕ Posten / Gutschrift</button><button type="button" data-tab="einst">⚙️ Einstellungen</button></div>';
 
 		/* --- Reiter Mitglieder --- */
 		$html .= '<div class="tab an" id="tab-mitglieder">';
@@ -760,14 +773,15 @@ final class HKL_Verein {
 						$ueb   = ! $r->bezahlt_am && $r->faellig && $r->faellig < $heute;
 						$html .= '<tr><td>' . esc_html( $r->bezeichnung ) . ( $r->notiz ? '<br><small>' . esc_html( $r->notiz ) . '</small>' : '' ) . '</td>';
 						$html .= '<td class="mob-weg">' . esc_html( self::datum( $r->faellig ) ) . ( $ueb ? ' <small class="offen">überfällig</small>' : '' ) . '</td>';
-						$html .= '<td class="r">' . esc_html( HKL_Zahlungen::chf( $r->betrag ) ) . '</td>';
-						$html .= '<td>' . ( $r->bezahlt_am ? '<span class="ok">✅ ' . esc_html( self::datum( $r->bezahlt_am ) ) . '</span>' : '⏳ offen' ) . '</td><td style="min-width:150px">';
+						$gs    = (float) $r->betrag < 0;
+						$html .= '<td class="r' . ( $gs ? ' gutschrift' : '' ) . '">' . ( $gs ? 'Gutschrift ' . esc_html( HKL_Zahlungen::chf( abs( (float) $r->betrag ) ) ) : esc_html( HKL_Zahlungen::chf( $r->betrag ) ) ) . '</td>';
+						$html .= '<td>' . ( $r->bezahlt_am ? '<span class="ok">✅ ' . esc_html( self::datum( $r->bezahlt_am ) ) . '</span>' : ( $gs ? '⏳ noch nicht ausbezahlt' : '⏳ offen' ) ) . '</td><td style="min-width:150px">';
 						if ( $r->bezahlt_am ) {
 							$html .= $f . '<button class="hell" name="was" value="offen">Auf offen</button></form> ';
 						} else {
-							$html .= $f . '<button class="gruen" name="was" value="bezahlt">✓ Bezahlt</button></form> ';
+							$html .= $f . '<button class="gruen" name="was" value="bezahlt">' . ( $gs ? '✓ Ausbezahlt / verrechnet' : '✓ Bezahlt' ) . '</button></form> ';
 							$html .= '<details class="aktion"><summary>Ändern</summary><div class="box">' . $f
-								. '<div class="zeile"><label>Neuer Betrag CHF<input name="betrag" inputmode="decimal" size="8" value="' . esc_attr( number_format( (float) $r->betrag, 2, '.', '' ) ) . '"></label>'
+								. '<div class="zeile"><label>' . ( $gs ? 'Gutschrift' : 'Neuer Betrag' ) . ' CHF<input name="betrag" inputmode="decimal" size="8" value="' . esc_attr( number_format( abs( (float) $r->betrag ), 2, '.', '' ) ) . '"></label>'
 								. '<label>Notiz<input name="notiz" size="22" value="' . esc_attr( $r->notiz ) . '"></label></div>'
 								. '<div class="zeile"><button name="was" value="aendern">Betrag speichern</button><button class="hell" name="was" value="erlassen">Ganz erlassen</button>'
 								. '<button class="rot" name="was" value="loeschen" onclick="return confirm(\'Posten endgültig löschen?\')">Löschen</button></div></form></div></details>';
@@ -816,8 +830,12 @@ final class HKL_Verein {
 		/* --- Reiter Einnahmen & Ausgaben --- */
 		$html .= '<div class="tab" id="tab-kasse"><div class="karte">' . HKL_Kasse::abschnitt_buchungen( $wahl ) . '</div></div>';
 
+		/* --- Reiter Jahresrechnung --- */
+		$html .= '<div class="tab" id="tab-jr"><div class="karte">' . HKL_Jahresrechnung::abschnitt() . '</div></div>';
+
 		/* --- Reiter Posten erfassen --- */
-		$html .= '<div class="tab" id="tab-posten"><div class="karte"><h3 id="hkl-neu" style="margin-top:0!important">Bestellung oder anderen Posten erfassen</h3>' . self::form_start( 'hkl_v_neu', 'hkl_v_neu' );
+		$html .= '<div class="tab" id="tab-posten"><div class="karte"><h3 id="hkl-neu" style="margin-top:0!important">Bestellung, anderen Posten oder Gutschrift erfassen</h3>' . self::form_start( 'hkl_v_neu', 'hkl_v_neu' );
+		$html .= '<div class="stwahl"><label style="flex-direction:row;gap:6px;display:flex;align-items:center"><input type="radio" name="art" value="rechnung" checked> 🧾 Rechnung (Mitglied bezahlt)</label><label style="flex-direction:row;gap:6px;display:flex;align-items:center"><input type="radio" name="art" value="gutschrift"> 💚 Gutschrift (Verein schuldet dem Mitglied, z. B. Rückzahlung oder Entlohnung)</label></div>';
 		$html .= '<div class="zeile"><label>Bezeichnung<input name="bezeichnung" size="28" placeholder="z.B. Maske Sammelbestellung 03/2027" required></label><label>Betrag CHF (pro Person)<input name="betrag" inputmode="decimal" size="8" required></label><label>Fällig<input type="date" name="faellig" value="' . esc_attr( gmdate( 'Y-m-d', strtotime( $heute . ' +30 days' ) ) ) . '"></label><label>Notiz<input name="notiz" size="18" placeholder="z.B. Grösse M"></label></div>';
 		$html .= '<p style="margin:8px 0 4px"><strong>Für wen?</strong> <small>(mehrere möglich)</small> <input type="search" id="hkl-wahl-such" placeholder="filtern" style="margin-left:8px"></p><div class="wahl" id="hkl-wahl">';
 		foreach ( $zeilen as $z ) {

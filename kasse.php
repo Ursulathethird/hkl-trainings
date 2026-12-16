@@ -330,6 +330,10 @@ final class HKL_Kasse {
 			$k            = preg_match( '/beitrag/i', $r->bezeichnung ) ? 'Mitgliederbeiträge' : 'Weitere Zahlungen von Mitgliedern (Material u.a.)';
 			$ertrag[ $k ] = ( isset( $ertrag[ $k ] ) ? $ertrag[ $k ] : 0 ) + (float) $r->betrag;
 		}
+		$gut = (float) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(-betrag),0) FROM {$t} WHERE bezahlt_am BETWEEN %s AND %s AND betrag < 0", $von, $bis ) ); // phpcs:ignore WordPress.DB
+		if ( $gut > 0 ) {
+			$aufw['Gutschriften an Mitglieder'] = $gut;
+		}
 		foreach ( self::buchungen( $jahr ) as $b ) {
 			if ( 'einnahme' === $b->art ) {
 				$ertrag[ $b->kategorie ] = ( isset( $ertrag[ $b->kategorie ] ) ? $ertrag[ $b->kategorie ] : 0 ) + (float) $b->betrag;
@@ -349,7 +353,7 @@ final class HKL_Kasse {
 		$te = array_sum( $ertrag );
 		$ta = array_sum( $aufw );
 		// Offene Forderungen per 31.12. (Info): fällig bis Jahresende, damals nicht bezahlt.
-		$offen = (float) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(betrag),0) FROM {$t} WHERE faellig <= %s AND (bezahlt_am IS NULL OR bezahlt_am > %s)", $bis, $bis ) ); // phpcs:ignore WordPress.DB
+		$offen = (float) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(SUM(betrag),0) FROM {$t} WHERE betrag > 0 AND faellig <= %s AND (bezahlt_am IS NULL OR bezahlt_am > %s)", $bis, $bis ) ); // phpcs:ignore WordPress.DB
 		return array(
 			'ertrag'   => $ertrag,
 			'aufwand'  => $aufw,
