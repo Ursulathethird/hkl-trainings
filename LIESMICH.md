@@ -2,6 +2,14 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.12: Kalender neu bedienen
+
+- **Monat oder Liste:** Oben rechts wechselst du mit «📅 Monat» und «☰ Liste» zwischen den Ansichten.
+- **Termin anklicken öffnet die Details** direkt unter dem Kalender. Angemeldet wird erst dort mit dem grünen Knopf «Anmelden», ebenso «Abmelden», wenn du schon angemeldet bist. Ein Klick aufs Kästchen meldet nicht mehr sofort an.
+- **Tag anklicken:** Mitglieder sehen alle Termine dieses Tages unter dem Kalender. Der Vorstand erfasst auf einem leeren Tag direkt einen neuen Termin (Datum ist schon ausgefüllt), auf einem Tag mit einem Termin öffnet sich gleich das Bearbeiten-Formular, bei mehreren Terminen erscheinen alle zur Auswahl.
+- **Listenansicht schlicht:** Eine Zeile pro Termin (Datum, Zeit, Titel, Anzahl). Erst ein Klick hebt den Termin hervor und zeigt die Details.
+- **Namen beim Darüberfahren:** Wer mit der Maus über die Ausrüstungs-Icons fährt, sieht die Namen der Angemeldeten. Wie bei «Wer kommt?» sehen die Namen nur Mitglieder, die selbst für diesen Termin angemeldet sind, und der Vorstand. Im öffentlichen Kalender bleiben es nur Zahlen und Icons.
+
 ## Neu in Version 2.11: Serien und spezielle Termine
 
 - **Vorschau beim Erstellen einer Serie:** Sobald «Jede Woche» oder «Alle 2 Wochen» und ein Enddatum gewählt sind, erscheint die Liste aller Termine, die erstellt werden. Häkchen entfernen lässt einzelne Daten aus (Feiertage, Ferien). Dasselbe gilt im Backend unter Kalender › Serie erstellen.
@@ -232,4 +240,4 @@ Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
 - Wird ein Training gelöscht, werden seine Anmeldungen mitgelöscht. Wird ein Benutzer gelöscht, ebenso.
 - Die Daten liegen in der Tabelle `wp_hkl_anmeldungen` (Präfix je nach Installation). Beim Deaktivieren bleibt alles erhalten.
 - Datum und Monatsnamen sind fix auf Deutsch, unabhängig von der Spracheinstellung.
-- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.11.0). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
+- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.12.0). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.

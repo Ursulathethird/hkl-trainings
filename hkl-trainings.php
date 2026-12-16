@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HKL Trainings
  * Description: Öffentlicher Trainingskalender mit Anmeldung für Mitglieder und Anzeige des Ausrüstungsstatus (Historische Kampfkunst Luzern).
- * Version:     2.11.0
+ * Version:     2.12.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author:      Historische Kampfkunst Luzern
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class HKL_Trainings {
 
-	const VERSION   = '2.11.0';
+	const VERSION   = '2.12.0';
 	const CPT       = 'hkl_training';
 	const CAP       = 'hkl_anmelden';
 	const ROLE      = 'hkl_mitglied';
@@ -1115,7 +1115,36 @@ final class HKL_Trainings {
 	}
 
 	/** Icons in der Anzahl der Anmeldungen pro Kategorie. */
-	public static function icons_html( $counts, $kompakt = false ) {
+	/** Namen der Angemeldeten pro Ausrüstungs-Icon (für Tooltips). */
+	public static function namen_for( $id ) {
+		$out = array();
+		foreach ( self::registrations_for( $id ) as $r ) {
+			$u = get_userdata( (int) $r->user_id );
+			$out[ $r->ausruestung ][] = $u ? $u->display_name : 'Gelöschter Benutzer';
+		}
+		foreach ( self::gaeste_for( $id ) as $g ) {
+			$out[ self::gast_icon( $g ) ][] = $g->name . ' (Gast)';
+		}
+		return $out;
+	}
+
+	/** Namen sehen nur Mitglieder, die selbst angemeldet sind, und der Vorstand (wie bei «Wer kommt?»). */
+	private static function namen_ctx( $id, $ctx ) {
+		if ( empty( $ctx['mitgl'] ) || ! ( isset( $ctx['meine'][ $id ] ) || current_user_can( self::CAP_VERW ) ) ) {
+			return null;
+		}
+		return self::namen_for( $id );
+	}
+
+	private static function tipp( $n, $kurz, $namen, $k ) {
+		$t = $n . '× ' . $kurz;
+		if ( is_array( $namen ) && ! empty( $namen[ $k ] ) ) {
+			$t .= ': ' . implode( ', ', $namen[ $k ] );
+		}
+		return $t;
+	}
+
+	public static function icons_html( $counts, $kompakt = false, $namen = null ) {
 		$total = array_sum( $counts );
 		if ( ! $total ) {
 			return '<span class="hkl-leer">Noch keine Anmeldungen</span>';
@@ -1126,7 +1155,7 @@ final class HKL_Trainings {
 			if ( ! $n ) {
 				continue;
 			}
-			$html .= '<span class="hkl-gruppe" title="' . esc_attr( $n . '× ' . $s['kurz'] ) . '">';
+			$html .= '<span class="hkl-gruppe" title="' . esc_attr( self::tipp( $n, $s['kurz'], $namen, $k ) ) . '">';
 			$html .= '<span class="hkl-zahl">' . $n . '×</span>' . self::icon_svg( $k );
 			$html .= '</span>';
 		}
@@ -1145,6 +1174,30 @@ final class HKL_Trainings {
 .hkl-kalender.hkl-zentriert{left:auto!important;transform:none!important}
 .hkl-kalender .hkl-info-zeile{text-align:center}
 .hkl-kalender .hkl-info-unten{display:flex;justify-content:flex-end;margin:.6em 0 0}
+.hkl-kalender .hkl-ansicht{display:flex;justify-content:flex-end;gap:0;margin:0 0 .6em}
+.hkl-kalender .hkl-ansicht a{border:1px solid #1565c0;color:#1565c0!important;padding:4px 12px;font-size:.9em;text-decoration:none!important;background:#fff}
+.hkl-kalender .hkl-ansicht a:first-child{border-radius:16px 0 0 16px}
+.hkl-kalender .hkl-ansicht a:last-child{border-radius:0 16px 16px 0;border-left:0}
+.hkl-kalender .hkl-ansicht a.aktiv{background:#1565c0;color:#fff!important}
+.hkl-kalender .hkl-tag[data-tag]{cursor:pointer}
+.hkl-kalender .hkl-tag[data-tag]:hover{background:#f3f8fd}
+.hkl-kalender .hkl-tag.hkl-gewaehlt{background:#e3f0fc;box-shadow:inset 0 0 0 2px #1565c0}
+.hkl-kalender a.hkl-chip.hkl-gewaehlt{outline:3px solid #1565c0;outline-offset:1px}
+.hkl-kalender .hkl-detail{margin:.8em 0 1.5em}
+.hkl-kalender .hkl-detail-leer{color:#666!important;font-size:.92em;text-align:center;margin:.4em 0}
+.hkl-kalender .hkl-tag-kopf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 .6em}
+.hkl-kalender .hkl-tag-kopf button{padding:5px 12px;font-size:.9em}
+.hkl-kalender .hkl-form button[value=anmelden],.hkl-kalender .hkl-form button[value=abmelden]{background:#2e7d32!important;color:#fff!important;border:1px solid #2e7d32!important;font-weight:700;padding:8px 18px}
+.hkl-kalender .hkl-li-wrap{margin:0 0 4px}
+.hkl-kalender button.hkl-li{display:grid!important;grid-template-columns:6.5em 3.5em 1fr auto;gap:8px;align-items:center;width:100%!important;max-width:none!important;box-sizing:border-box;text-align:left;background:#fff!important;color:#1f1f1f!important;border:1px solid #e0e0e0!important;border-left:6px solid var(--hkl-farbe)!important;border-radius:6px;padding:8px 10px;font:inherit;font-size:.95em;cursor:pointer;text-transform:none;letter-spacing:0}
+.hkl-kalender button.hkl-li:hover{background:#f5f9fd!important}
+.hkl-kalender .hkl-li-wrap.hkl-offen>button.hkl-li{background:#e3f0fc!important;border-color:#1565c0!important;border-left-color:var(--hkl-farbe)!important;font-weight:600}
+.hkl-kalender .hkl-li-speziell{box-shadow:0 0 0 2px #d4a017}
+.hkl-kalender .hkl-li-stern{color:#d4a017!important}
+.hkl-kalender .hkl-li-n{font-size:.85em;color:#555!important;white-space:nowrap}
+.hkl-kalender .hkl-li-abgesagt .hkl-li-titel{text-decoration:line-through;color:#888!important}
+.hkl-kalender .hkl-li-det{margin:4px 0 10px 12px}
+@media (max-width:600px){.hkl-kalender button.hkl-li{grid-template-columns:5.5em 3em 1fr auto;font-size:.9em;gap:6px}}
 .hkl-kalender .hkl-info-unten .hkl-info .hkl-info-pop{left:auto;right:0}
 .hkl-kalender .hkl-training,.hkl-kalender .hkl-verwaltung,.hkl-kalender .hkl-meldung{max-width:none}
 .hkl-monat{margin:1.6em 0 .6em;font-size:1.2em}
@@ -1369,7 +1422,8 @@ final class HKL_Trainings {
 		}
 		$tz      = wp_timezone();
 		$heute   = new DateTimeImmutable( 'today', $tz );
-		$monat_v = 'liste' !== strtolower( (string) $atts['ansicht'] );
+		$ans     = isset( $_GET['hkl_ansicht'] ) ? sanitize_key( wp_unslash( $_GET['hkl_ansicht'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$monat_v = in_array( $ans, array( 'monat', 'liste' ), true ) ? 'monat' === $ans : 'liste' !== strtolower( (string) $atts['ansicht'] );
 
 		if ( $monat_v ) {
 			$wahl = isset( $_GET['hkl_monat'] ) ? sanitize_text_field( wp_unslash( $_GET['hkl_monat'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
@@ -1436,9 +1490,14 @@ final class HKL_Trainings {
 		$html  = '<!-- HKL Trainings ' . self::VERSION . ' -->' . self::styles();
 		$html .= '<div class="hkl-kalender" id="hkl-kalender">';
 		$html .= self::meldung();
-		if ( $mitgl ) {
-			$html .= HKL_Verwaltung::panel();
-		} elseif ( HKL_Bereich::ist_mitglied() && HKL_Bereich::seite_url( 'kalender' ) && HKL_Bereich::seite_url( 'kalender' ) !== get_permalink() ) {
+		$basis_a = remove_query_arg( array( 'hkl_msg', 'hkl_n', 'hkl_bearbeiten', 'hkl_neu', 'hkl_ansicht' ) );
+		$html   .= '<div class="hkl-ansicht" role="group" aria-label="Ansicht">'
+			. '<a href="' . esc_url( add_query_arg( 'hkl_ansicht', 'monat', $basis_a ) . '#hkl-kalender' ) . '"' . ( $monat_v ? ' class="aktiv" aria-current="true"' : '' ) . '>📅 Monat</a>'
+			. '<a href="' . esc_url( remove_query_arg( 'hkl_monat', add_query_arg( 'hkl_ansicht', 'liste', $basis_a ) ) . '#hkl-kalender' ) . '"' . ( ! $monat_v ? ' class="aktiv" aria-current="true"' : '' ) . '>☰ Liste</a></div>';
+		$ctx['panel'] = $mitgl ? HKL_Verwaltung::panel() : '';
+		if ( $mitgl && ! $monat_v ) {
+			$html .= $ctx['panel'];
+		} elseif ( ! $mitgl && HKL_Bereich::ist_mitglied() && HKL_Bereich::seite_url( 'kalender' ) && HKL_Bereich::seite_url( 'kalender' ) !== get_permalink() ) {
 			$html .= '<p class="hkl-login" style="text-align:left">Du bist eingeloggt: <a href="' . esc_url( HKL_Bereich::seite_url( 'kalender' ) ) . '">Zur Trainingsanmeldung im Mitgliederbereich →</a></p>';
 		}
 		if ( $mitgl && $user_id && ! $darf ) {
@@ -1465,8 +1524,13 @@ final class HKL_Trainings {
 					$html .= '<h3 class="hkl-monat">' . esc_html( $mon ) . '</h3>';
 					$monat = $mon;
 				}
-				$html .= self::karte( $post->ID, $ctx );
+				$html .= self::listen_zeile( $post->ID, $ctx );
 			}
+		}
+
+		if ( ! $monat_v ) {
+			$html .= '<script>(function(){var z=document.querySelectorAll(".hkl-li-wrap");function auf(w,scroll){z.forEach(function(x){if(x!==w){x.classList.remove("hkl-offen");x.querySelector(".hkl-li-det").hidden=true;x.querySelector(".hkl-li").setAttribute("aria-expanded","false");}});var o=!w.classList.contains("hkl-offen");w.classList.toggle("hkl-offen",o);w.querySelector(".hkl-li-det").hidden=!o;w.querySelector(".hkl-li").setAttribute("aria-expanded",o?"true":"false");if(o&&scroll)w.scrollIntoView({behavior:"smooth",block:"nearest"});}'
+				. 'z.forEach(function(w){w.querySelector(".hkl-li").addEventListener("click",function(){auf(w,true);});});var h=location.hash.match(/^#hkl-t-(\\d+)$/);if(h){var w=document.querySelector(".hkl-li-wrap[data-id=\""+h[1]+"\"]");if(w)auf(w,true);}})();</script>';
 		}
 
 		// Genau in der Mitte des Fensters ausrichten, egal wie das Theme den Inhalt einrückt.
@@ -1474,14 +1538,30 @@ final class HKL_Trainings {
 		return $html . '</div>';
 	}
 
+	/** Schlichte Zeile der Listenansicht; Details erst nach Klick. */
+	private static function listen_zeile( $id, $ctx ) {
+		$m     = self::get_meta( $id );
+		$start = self::start_dt( $id );
+		$n     = isset( $ctx['counts'][ $id ] ) ? array_sum( $ctx['counts'][ $id ] ) : 0;
+		$ich   = isset( $ctx['meine'][ $id ] );
+		$html  = '<div class="hkl-li-wrap' . ( $m['abgesagt'] ? ' hkl-li-abgesagt' : '' ) . '" data-id="' . (int) $id . '">';
+		$html .= '<button type="button" class="hkl-li' . ( $m['speziell'] ? ' hkl-li-speziell' : '' ) . '" aria-expanded="false" style="' . esc_attr( self::farb_stil( $id ) ) . '">';
+		$html .= '<span class="hkl-li-dat">' . esc_html( self::datum_de( $start->getTimestamp(), '{tg}, {j}.' ) . wp_date( 'n.', $start->getTimestamp() ) ) . '</span>';
+		$html .= '<span class="hkl-li-zeit">' . esc_html( $m['beginn'] ) . '</span>';
+		$html .= '<span class="hkl-li-titel">' . ( $ich ? '<span class="hkl-chip-ok" aria-label="angemeldet">✓</span>' : '' ) . esc_html( get_the_title( $id ) ) . ( $m['abgesagt'] ? ' <small>(abgesagt)</small>' : '' ) . ( $m['speziell'] ? ' <span class="hkl-li-stern">★</span>' : '' ) . '</span>';
+		$html .= $ctx['icons'] && ! $m['abgesagt'] ? '<span class="hkl-li-n" title="' . (int) $n . ' angemeldet">👤 ' . (int) $n . '</span>' : '<span></span>';
+		$html .= '</button><div class="hkl-li-det" hidden>' . self::karte( $id, $ctx ) . '</div></div>';
+		return $html;
+	}
+
 	/** Ausrüstungs-Icons im Kalenderkästchen: pro Art «2×» + ein Icon, Reihenfolge Vollmontur, Maske, Leihausrüstung. */
-	private static function chip_icons( $counts ) {
+	private static function chip_icons( $counts, $namen = null ) {
 		$tot = array_sum( array_map( 'intval', $counts ) );
 		$h   = '<span class="hkl-ci-tot" title="' . esc_attr( $tot . ' Teilnehmende insgesamt' ) . '"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><circle cx="12" cy="7.5" r="4" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5z" fill="currentColor"/></svg>' . $tot . '</span>';
 		foreach ( self::anzeige_stati() as $k => $st ) {
 			$n = isset( $counts[ $k ] ) ? (int) $counts[ $k ] : 0;
 			if ( $n ) {
-				$h .= '<span class="hkl-ci-g" title="' . esc_attr( $n . '× ' . $st['kurz'] ) . '"><b>' . $n . '×</b>' . self::icon_svg( $k ) . '</span>';
+				$h .= '<span class="hkl-ci-g" title="' . esc_attr( self::tipp( $n, $st['kurz'], $namen, $k ) ) . '"><b>' . $n . '×</b>' . self::icon_svg( $k ) . '</span>';
 			}
 		}
 		return '<span class="hkl-chip-icons">' . $h . '</span>';
@@ -1528,7 +1608,8 @@ final class HKL_Trainings {
 		}
 		$html .= '</div>';
 
-		$html .= '<div class="hkl-raster" id="hkl-raster" role="grid" lang="de">';
+		$im_raster = array();
+		$html     .= '<div class="hkl-raster" id="hkl-raster" role="grid" lang="de">';
 		foreach ( array( 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So' ) as $wt ) {
 			$html .= '<div class="hkl-wt" role="columnheader">' . $wt . '</div>';
 		}
@@ -1544,22 +1625,22 @@ final class HKL_Trainings {
 			if ( $d < $heute ) {
 				$klass .= ' hkl-vorbei';
 			}
-			$html .= '<div class="' . $klass . '" role="gridcell"><span class="hkl-tagnr">' . (int) $d->format( 'j' ) . '</span>';
+			$html .= '<div class="' . $klass . '" role="gridcell" data-tag="' . esc_attr( $key ) . '" data-label="' . esc_attr( self::datum_de( $d->getTimestamp(), '{tag}, {j}. {monat}' ) ) . '"><span class="hkl-tagnr">' . (int) $d->format( 'j' ) . '</span>';
 			foreach ( isset( $pro_tag[ $key ] ) ? $pro_tag[ $key ] : array() as $id ) {
 				$m     = self::get_meta( $id );
 				$n     = isset( $ctx['counts'][ $id ] ) ? array_sum( $ctx['counts'][ $id ] ) : 0;
 				$titel = get_the_title( $id );
 				$ich   = isset( $ctx['meine'][ $id ] );
-				$klick = $ctx['darf'] && ! $ich && $ctx['standard'] && ! $m['abgesagt'] && self::is_open( $id );
-				$tipp  = $klick ? ' – Klicken: anmelden mit ' . self::stati()[ $ctx['standard'] ]['kurz'] : ( $ich ? ' – Du bist angemeldet' : '' );
-				$html .= '<a class="hkl-chip' . ( $m['abgesagt'] ? ' hkl-chip-abgesagt' : '' ) . ( $ich ? ' hkl-chip-ich' : '' ) . ( $m['speziell'] ? ' hkl-chip-speziell' : '' ) . '" href="#hkl-t-' . (int) $id . '" style="' . esc_attr( self::farb_stil( $id ) ) . '" title="' . esc_attr( ( $m['beginn'] ? $m['beginn'] . ' ' : '' ) . $titel . ( $m['abgesagt'] ? ' (abgesagt)' : '' ) . $tipp ) . '"'
-					. ( $klick ? ' data-hkl-anm="' . (int) $id . '" data-hkl-n="' . esc_attr( wp_create_nonce( 'hkl_anmeldung_' . $id ) ) . '"' : '' ) . '>';
+				$tipp  = $ich ? ' – Du bist angemeldet' : '';
+				$im_raster[ $id ][] = $key;
+				$html .= '<a class="hkl-chip' . ( $m['abgesagt'] ? ' hkl-chip-abgesagt' : '' ) . ( $ich ? ' hkl-chip-ich' : '' ) . ( $m['speziell'] ? ' hkl-chip-speziell' : '' ) . '" href="#hkl-t-' . (int) $id . '" data-id="' . (int) $id . '" style="' . esc_attr( self::farb_stil( $id ) ) . '" title="' . esc_attr( ( $m['beginn'] ? $m['beginn'] . ' ' : '' ) . $titel . ( $m['abgesagt'] ? ' (abgesagt)' : '' ) . $tipp ) . '"'
+					. '>';
 				$html .= $m['speziell'] ? '<span class="hkl-stern" aria-label="Spezieller Termin">★</span>' : '';
 				$html .= $ich ? '<span class="hkl-chip-ok" aria-label="angemeldet">✓</span>' : '';
 				$html .= $m['beginn'] ? '<span class="hkl-chip-zeit">' . esc_html( $m['beginn'] ) . '</span> ' : '';
 				$html .= '<span class="hkl-chip-titel">' . esc_html( $titel ) . '</span>';
 				if ( $ctx['icons'] && ! $m['abgesagt'] ) {
-					$html .= self::chip_icons( $n ? $ctx['counts'][ $id ] : array() );
+					$html .= self::chip_icons( $n ? $ctx['counts'][ $id ] : array(), $n ? self::namen_ctx( $id, $ctx ) : null );
 				}
 				$html .= '</a>';
 			}
@@ -1570,19 +1651,31 @@ final class HKL_Trainings {
 			$html .= '<div class="hkl-info-unten">' . $ctx['legende'] . '</div>';
 		}
 
-		if ( $ctx['darf'] ) {
-			$html .= '<form id="hkl-1klick" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:none"><input type="hidden" name="action" value="hkl_anmeldung"><input type="hidden" name="training_id"><input type="hidden" name="_wpnonce"><input type="hidden" name="was" value="anmelden"><input type="hidden" name="anker" value="raster"><input type="hidden" name="ausruestung" value="' . esc_attr( $ctx['standard'] ) . '"><input type="hidden" name="_wp_http_referer" value="' . esc_attr( wp_unslash( isset( $_SERVER['REQUEST_URI'] ) ? $_SERVER['REQUEST_URI'] : '' ) ) . '"></form>'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-			$html .= '<script>(function(){var f=document.getElementById("hkl-1klick");document.querySelectorAll("a.hkl-chip[data-hkl-anm]").forEach(function(a){a.addEventListener("click",function(e){e.preventDefault();if(a.classList.contains("hkl-sendet"))return;a.classList.add("hkl-sendet");a.insertAdjacentHTML("afterbegin","<span class=\\"hkl-chip-ok\\">✓</span>");f.training_id.value=a.getAttribute("data-hkl-anm");f._wpnonce.value=a.getAttribute("data-hkl-n");f.submit();});});})();</script>';
+		// Detailbereich direkt unter dem Kalender: Termin- oder Tagesdetails, beim Vorstand auch das Formular.
+		$edit  = ! empty( $ctx['panel'] );
+		$html .= '<div class="hkl-detail" id="hkl-detail" data-edit="' . ( $edit ? '1' : '0' ) . '" data-basis="' . esc_attr( add_query_arg( 'hkl_monat', $erst->format( 'Y-m' ), $basis ) ) . '">';
+		$html .= '<p class="hkl-detail-leer">' . ( $edit ? 'Tippe auf einen Termin, um die Details zu sehen, oder auf einen Tag, um dort einen Termin zu erfassen oder zu bearbeiten.' : 'Tippe auf einen Termin oder einen Tag, um die Details zu sehen.' ) . '</p>';
+		$html .= '<div class="hkl-tag-kopf" hidden><strong class="hkl-tag-titel"></strong><span class="hkl-tag-leer" hidden> – keine Termine an diesem Tag.</span>' . ( $edit ? ' <button type="button" class="hkl-neu-knopf">➕ Termin an diesem Tag erfassen</button>' : '' ) . '</div>';
+		foreach ( $im_raster as $id => $tage ) {
+			$bearb = $edit && current_user_can( 'edit_post', $id ) ? add_query_arg( array( 'hkl_bearbeiten' => $id, 'hkl_monat' => $erst->format( 'Y-m' ) ), $basis ) . '#hkl-erfassen' : '';
+			$html .= '<div class="hkl-dk" data-id="' . (int) $id . '" data-tage="' . esc_attr( implode( ' ', array_unique( $tage ) ) ) . '"' . ( $bearb ? ' data-bearb="' . esc_attr( $bearb ) . '"' : '' ) . ' hidden>' . self::karte( $id, $ctx ) . '</div>';
 		}
-
-		if ( $im_monat ) {
-			$html .= '<h3 class="hkl-monat">Termine im ' . esc_html( self::datum_de( $erst->getTimestamp(), '{monat}' ) ) . '</h3>';
-			foreach ( $im_monat as $id ) {
-				$html .= self::karte( $id, $ctx );
-			}
-		} else {
-			$html .= '<p>In diesem Monat sind keine Termine eingetragen.</p>';
-		}
+		$html .= $edit ? $ctx['panel'] : '';
+		$html .= '</div>';
+		$html .= '<script>(function(){var k=document.getElementById("hkl-kalender"),det=document.getElementById("hkl-detail");if(!k||!det)return;'
+			. 'var leer=det.querySelector(".hkl-detail-leer"),kopf=det.querySelector(".hkl-tag-kopf"),pan=document.getElementById("hkl-erfassen"),edit=det.getAttribute("data-edit")==="1",aktTag="";'
+			. 'var panAktiv=!!(pan&&pan.hasAttribute("open"));if(pan&&!panAktiv)pan.hidden=true;if(panAktiv)leer.hidden=true;'
+			. 'function zu(){det.querySelectorAll(".hkl-dk").forEach(function(e){e.hidden=true;});k.querySelectorAll(".hkl-gewaehlt").forEach(function(e){e.classList.remove("hkl-gewaehlt");});kopf.hidden=true;leer.hidden=true;if(pan&&!panAktiv)pan.hidden=true;}'
+			. 'function zeig(){det.scrollIntoView({behavior:"smooth",block:"nearest"});}'
+			. 'function karte(id){var e=det.querySelector(".hkl-dk[data-id=\""+id+"\"]");if(!e)return;zu();e.hidden=false;k.querySelectorAll("a.hkl-chip[data-id=\""+id+"\"]").forEach(function(c){c.classList.add("hkl-gewaehlt");});zeig();}'
+			. 'function neu(t){if(!pan)return;var f=pan.querySelector("form");if(f&&+f.termin_id.value){location.href=det.getAttribute("data-basis")+"&hkl_neu="+t+"#hkl-erfassen";return;}zu();pan.hidden=false;pan.open=true;if(f){f.datum.value=t;f.datum.dispatchEvent(new Event("change",{bubbles:true}));}zeig();}'
+			. 'function tag(td){var t=td.getAttribute("data-tag"),n=[];det.querySelectorAll(".hkl-dk").forEach(function(e){if((" "+e.getAttribute("data-tage")+" ").indexOf(" "+t+" ")>=0)n.push(e);});'
+			. 'if(edit&&!n.length){neu(t);td.classList.add("hkl-gewaehlt");return;}if(edit&&n.length===1&&n[0].getAttribute("data-bearb")){location.href=n[0].getAttribute("data-bearb");return;}'
+			. 'zu();aktTag=t;td.classList.add("hkl-gewaehlt");kopf.querySelector(".hkl-tag-titel").textContent=td.getAttribute("data-label");kopf.querySelector(".hkl-tag-leer").hidden=!!n.length;kopf.hidden=false;n.forEach(function(e){e.hidden=false;});zeig();}'
+			. 'var nk=kopf.querySelector(".hkl-neu-knopf");if(nk)nk.addEventListener("click",function(){neu(aktTag);});'
+			. 'k.querySelectorAll("a.hkl-chip[data-id]").forEach(function(a){a.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();karte(a.getAttribute("data-id"));});});'
+			. 'k.querySelectorAll(".hkl-tag[data-tag]").forEach(function(td){td.addEventListener("click",function(){tag(td);});});'
+			. 'var h=location.hash.match(/^#hkl-t-(\\d+)$/);if(h)karte(h[1]);})();</script>';
 		return $html;
 	}
 
@@ -1634,7 +1727,7 @@ final class HKL_Trainings {
 			$html .= '<div class="hkl-hinweis">' . esc_html( $m['hinweis'] ) . '</div>';
 		}
 		if ( $ctx['icons'] && ! $m['abgesagt'] ) {
-			$html .= self::icons_html( isset( $ctx['counts'][ $id ] ) ? $ctx['counts'][ $id ] : array() );
+			$html .= self::icons_html( isset( $ctx['counts'][ $id ] ) ? $ctx['counts'][ $id ] : array(), false, self::namen_ctx( $id, $ctx ) );
 		}
 
 		if ( $m['abgesagt'] ) {
