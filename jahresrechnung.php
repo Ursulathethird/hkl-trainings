@@ -464,9 +464,15 @@ final class HKL_Jahresrechnung {
 			$p     = $v / $total * 100;
 			$kum  += $p;
 			$h     = $max > 0 ? max( $v > 0 ? 3 : 0, round( $v / $max * 100 ) ) : 0;
-			$html .= '<div class="erw-m" title="' . esc_attr( $kurz[ $m ] . ': ' . HKL_Zahlungen::chf( $v ) . ' (' . round( $p ) . '%), bis dahin ' . round( $kum ) . '%' ) . '"><span class="erw-p">' . ( $v > 0 ? round( $p ) . '%' : '' ) . '</span><span class="erw-b"><i style="height:' . (int) $h . '%"></i></span><span class="erw-l">' . esc_html( $kurz[ $m ] ) . '</span></div>';
+			$html .= '<div class="erw-m" title="' . esc_attr( $kurz[ $m ] . ': ' . HKL_Zahlungen::chf( $v ) . ' (' . round( $p ) . '%), bis dahin ' . round( $kum ) . '%' ) . '"><span class="erw-p">' . ( $v > 0 ? round( $p ) . '%' : '' ) . '</span><span class="erw-b"><i style="height:' . (int) $h . '%"></i></span><span class="erw-l">' . esc_html( $kurz[ $m ] ) . '</span><span class="erw-f">' . ( $v > 0 ? esc_html( self::fr_kurz( $v ) ) : '–' ) . '</span></div>';
 		}
-		return $html . '</div></div>';
+		return $html . '</div><small class="grau">Beträge in CHF</small></div>';
+	}
+
+	/** Kurzer Frankenwert für das Diagramm, z.B. 1'200 oder 67.50. */
+	public static function fr_kurz( $v ) {
+		$v = round( (float) $v, 2 );
+		return abs( $v - round( $v ) ) < 0.005 ? number_format( $v, 0, '.', "'" ) : number_format( $v, 2, '.', "'" );
 	}
 
 	public static function css() {
@@ -474,7 +480,7 @@ final class HKL_Jahresrechnung {
 			. '.hkl-vs .erw-m{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px}'
 			. '.hkl-vs .erw-b{display:flex;align-items:flex-end;width:100%;height:90px;background:#f3f5f7;border-radius:4px}'
 			. '.hkl-vs .erw-b i{display:block;width:100%;background:#1565c0;border-radius:4px 4px 0 0}'
-			. '.hkl-vs .erw-p{font-weight:700;min-height:1.2em}.hkl-vs .erw-l{color:#666!important}'
+			. '.hkl-vs .erw-p{font-weight:700;min-height:1.2em}.hkl-vs .erw-l{color:#666!important}.hkl-vs .erw-f{font-size:10px;color:#1565c0!important;font-weight:600;white-space:nowrap}@media(max-width:600px){.hkl-vs .erw-f{font-size:8px;letter-spacing:-.02em}}'
 			. '.hkl-vs .jr-tab td input{width:72px}.hkl-vs .jr-tab td select{max-width:130px}.hkl-vs .jr-tab td{vertical-align:middle}'
 			. '.hkl-vs .jr-schritt{display:flex;gap:10px;align-items:flex-start}.hkl-vs .jr-nr{flex:none;width:26px;height:26px;border-radius:50%;background:#1565c0;color:#fff!important;display:flex;align-items:center;justify-content:center;font-weight:700}'
 			. '.hkl-vs .jr-ampel{display:inline-block;padding:3px 10px;border-radius:12px;font-weight:600;font-size:13px}.hkl-vs .jr-ampel.gut{background:#e8f5e9;color:#2e7d32!important}.hkl-vs .jr-ampel.warn{background:#fff3cd;color:#8a6100!important}.hkl-vs .jr-ampel.scharf{background:#2e7d32;color:#fff!important}'
