@@ -2,6 +2,10 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.14.2
+
+- Produktbilder im Shop (und andere Bilder im Mitgliederbereich) werden wieder angezeigt, auch wenn ein Bildoptimierer wie ShortPixel die Bilder verzögert lädt.
+
 ## Neu in Version 2.14.1
 
 - Das Diagramm «Erwartete Beitragszahlungen» zeigt unter jedem Monat zusätzlich den erwarteten Betrag in Franken.
@@ -269,4 +273,4 @@ Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
 - Wird ein Training gelöscht, werden seine Anmeldungen mitgelöscht. Wird ein Benutzer gelöscht, ebenso.
 - Die Daten liegen in der Tabelle `wp_hkl_anmeldungen` (Präfix je nach Installation). Beim Deaktivieren bleibt alles erhalten.
 - Datum und Monatsnamen sind fix auf Deutsch, unabhängig von der Spracheinstellung.
-- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.14.1). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
+- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.14.2). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.

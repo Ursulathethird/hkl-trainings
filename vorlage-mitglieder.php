@@ -94,5 +94,12 @@ a{color:#1565c0}
 	endwhile;
 	?>
 </main>
+<script>
+/* Bildoptimierer (z.B. ShortPixel) ersetzen Bilder durch Platzhalter und laden sie per Skript nach.
+   Dieses Skript fehlt im schlanken Mitgliederlayout, darum hier die echten Bildquellen setzen. */
+(function(){document.querySelectorAll('img[data-src],img[data-srcset],img[data-lazy-src]').forEach(function(i){
+var s=i.getAttribute('data-src')||i.getAttribute('data-lazy-src'),ss=i.getAttribute('data-srcset')||i.getAttribute('data-lazy-srcset'),sz=i.getAttribute('data-sizes');
+if(ss){i.setAttribute('srcset',ss);}if(sz){i.setAttribute('sizes',sz.replace(/^auto,\s*/,''));}if(s){i.setAttribute('src',s);}i.classList.remove('lazyload');});})();
+</script>
 </body>
 </html>
