@@ -148,7 +148,7 @@ final class HKL_Jahresrechnung {
 	/** Erwartete Beitragszahlungen pro Monat (1–12) gemäss Status, Beitrag und Rhythmus. */
 	public static function erwartung( $jahr ) {
 		$monate = array_fill( 1, 12, 0.0 );
-		$anz    = array( 'jahr' => 0, 'semester' => 0, 'quartal' => 0 );
+		$anz    = array( 'jahr' => 0, 'semester' => 0, 'quartal' => 0, 'anteilig' => 0 );
 		foreach ( self::mitglieder( $jahr ) as $u ) {
 			list( $betrag ) = HKL_Verein::beitrag_fuer( $u->ID, $jahr );
 			if ( $betrag <= 0 ) {
@@ -159,6 +159,7 @@ final class HKL_Jahresrechnung {
 			$l   = 'quartal' === $rh ? 3 : ( 'semester' === $rh ? 6 : 12 );
 			$ein = HKL_Verein::eintritt( $u->ID );
 			$ab  = ( $ein && (int) substr( $ein, 0, 4 ) === (int) $jahr ) ? (int) substr( $ein, 5, 2 ) : 1;
+			$anz['anteilig'] += $ab > 1 ? 1 : 0;
 			$starts = array();
 			for ( $s = 1; $s <= 12; $s += $l ) {
 				if ( $s + $l - 1 >= $ab ) {
@@ -461,7 +462,7 @@ final class HKL_Jahresrechnung {
 		$kurz = array( 1 => 'Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez' );
 		$max  = max( $monate );
 		$html = '<div class="karte hkl-erw"><span class="t">Erwartete Beitragszahlungen ' . (int) $jahr . ' nach Monat</span>'
-			. '<small>Total ' . esc_html( HKL_Zahlungen::chf( $total ) ) . ' · ' . (int) $anz['jahr'] . ' jährlich, ' . (int) $anz['semester'] . ' halbjährlich, ' . (int) $anz['quartal'] . ' vierteljährlich · passt sich laufend an Status und Zahlungsrhythmus an</small>'
+			. '<small>Total ' . esc_html( HKL_Zahlungen::chf( $total ) ) . ' · ' . (int) $anz['jahr'] . ' jährlich, ' . (int) $anz['semester'] . ' halbjährlich, ' . (int) $anz['quartal'] . ' vierteljährlich' . ( $anz['anteilig'] ? ' · ' . (int) $anz['anteilig'] . ' mit Eintritt unter dem Jahr (anteilig ab Eintrittsmonat)' : '' ) . ' · passt sich laufend an Status und Zahlungsrhythmus an</small>'
 			. '<div class="erw-bars" role="img" aria-label="' . esc_attr( 'Erwartete Beitragszahlungen pro Monat in Prozent' ) . '">';
 		$kum  = 0;
 		foreach ( $monate as $m => $v ) {

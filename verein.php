@@ -695,7 +695,7 @@ final class HKL_Verein {
 		$html .= '<div class="karte"><span class="t">Überfällig (heute)</span><b class="' . ( $ueber ? 'offen' : 'ok' ) . '">' . ( $ueber ? esc_html( HKL_Zahlungen::chf( array_sum( wp_list_pluck( $ueber, 'betrag' ) ) ) ) : '✓ nichts' ) . '</b><small>' . count( $ueber ) . ' Rechnungen</small></div>';
 		$html .= '<div class="karte"><span class="t">Ergebnis ' . (int) $wahl . '</span><b class="' . ( $rech['ergebnis'] >= 0 ? 'ok' : 'offen' ) . '">' . esc_html( HKL_Zahlungen::chf( $rech['ergebnis'] ) ) . '</b><small>Einnahmen ' . esc_html( HKL_Zahlungen::chf( $rech['total_e'] ) ) . ' · Ausgaben ' . esc_html( HKL_Zahlungen::chf( $rech['total_a'] ) ) . '</small></div>';
 		$html .= '</div>';
-		$html .= HKL_Jahresrechnung::diagramm( $wahl );
+		$html .= HKL_Jahresrechnung::diagramm( max( $wahl, HKL_Jahresrechnung::standard_jahr() ) );
 
 		// Reiter.
 		$html .= '<div class="tabs" role="tablist"><button type="button" data-tab="mitglieder" class="an">👥 Mitglieder</button><button type="button" data-tab="ueberfaellig">⚠️ Überfällig' . ( $ueber ? ' (' . count( $ueber ) . ')' : '' ) . '</button><button type="button" data-tab="kasse">📒 Einnahmen &amp; Ausgaben</button><button type="button" data-tab="jr">🧾 Jahresrechnung</button><button type="button" data-tab="posten">➕ Posten / Gutschrift</button><button type="button" data-tab="einst">⚙️ Einstellungen</button></div>';
