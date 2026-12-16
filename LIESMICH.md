@@ -2,6 +2,11 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.15
+
+- **Titelvorschläge:** Beim Erfassen oder Bearbeiten eines Termins erscheinen «Langes Messer» und «Langschwert» als Vorschlag, sobald man etwas Ähnliches tippt (z.B. «mes», «lang», «schwert»). Danach folgen bisher verwendete Titel. Auswahl per Klick oder Pfeiltasten und Enter.
+- **Spezielle Termine** heben sich stärker ab: goldener Rahmen mit zusätzlichem schwarzem Rand, der Stern ist grösser, schwarz umrandet und ragt über die Ecke hinaus. So ist er auch auf gelben Terminen gut sichtbar.
+
 ## Neu in Version 2.14.2
 
 - Produktbilder im Shop (und andere Bilder im Mitgliederbereich) werden wieder angezeigt, auch wenn ein Bildoptimierer wie ShortPixel die Bilder verzögert lädt.
@@ -273,4 +278,4 @@ Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
 - Wird ein Training gelöscht, werden seine Anmeldungen mitgelöscht. Wird ein Benutzer gelöscht, ebenso.
 - Die Daten liegen in der Tabelle `wp_hkl_anmeldungen` (Präfix je nach Installation). Beim Deaktivieren bleibt alles erhalten.
 - Datum und Monatsnamen sind fix auf Deutsch, unabhängig von der Spracheinstellung.
-- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.14.2). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
+- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.15.0). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.

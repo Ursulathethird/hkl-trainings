@@ -331,7 +331,7 @@ final class HKL_Verwaltung {
 		$html .= '<fieldset class="hkl-voll"><label><input type="radio" name="typ" value="training"' . checked( $m['typ'], 'training', false ) . '> Training</label>';
 		$html .= '<label><input type="radio" name="typ" value="event"' . checked( $m['typ'], 'event', false ) . '> Event / Turnier</label></fieldset>';
 
-		$html .= '<label>Titel<input type="text" name="titel" value="' . esc_attr( $titel ) . '" placeholder="z.B. Langschwert, Swiss Open"></label>';
+		$html .= '<label>Titel<input type="text" name="titel" value="' . esc_attr( $titel ) . '" placeholder="z.B. Langschwert, Swiss Open"' . HKL_Titel_Vorschlag::attr() . '></label>' . HKL_Titel_Vorschlag::js();
 		$html .= '<label>Datum<input type="date" name="datum" value="' . esc_attr( $m['datum'] ) . '" required></label>';
 		$html .= '<label>Zeit<span class="hkl-reihe"><input type="time" name="beginn" value="' . esc_attr( $m['beginn'] ) . '"> bis <input type="time" name="ende" value="' . esc_attr( $m['ende'] ) . '"></span></label>';
 		$html .= '<label>Turnhalle' . HKL_Trainings::hallen_select( 'halle', $h ? $h->term_id : 0 ) . '</label>';
