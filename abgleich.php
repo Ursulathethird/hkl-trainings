@@ -471,7 +471,7 @@ class HKL_Abgleich {
 			. "// Einmal «einrichten» ausführen, danach läuft «hklAbgleich» alle 15 Minuten.\n"
 			. 'const HKL_URL = ' . wp_json_encode( $url ) . ";\n"
 			. 'const HKL_TOKEN = ' . wp_json_encode( (string) get_option( self::OPT_TOKEN ) ) . ";\n"
-			. 'const HKL_SUCHE = ' . wp_json_encode( $suche . ' -label:HKL-abgeglichen newer_than:30d' ) . ";\n\n"
+			. 'const HKL_SUCHE = ' . wp_json_encode( $suche . ' -label:HKL-abgeglichen newer_than:3d' ) . ";\n\n"
 			. "function hklAbgleich() {\n"
 			. "  const label = GmailApp.getUserLabelByName('HKL-abgeglichen') || GmailApp.createLabel('HKL-abgeglichen');\n"
 			. "  const threads = GmailApp.search(HKL_SUCHE, 0, 50);\n"
