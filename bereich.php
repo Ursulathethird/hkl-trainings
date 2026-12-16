@@ -194,6 +194,12 @@ final class HKL_Bereich {
 		}
 		$id = get_queried_object_id();
 		if ( get_post_meta( $id, self::META_PRIVAT, true ) || $id === (int) get_option( HKL_Konto::OPT_SEITE ) ) {
+			// Mitgliederseiten nicht von Autoptimize/ShortPixel umbauen lassen: Bilder kommen direkt von der eigenen
+			// Website (kein CDN, kein Lazy-Load-Skript nötig), unabhängig vom ShortPixel-Guthaben.
+			add_filter( 'autoptimize_filter_noptimize', '__return_true' );
+			add_filter( 'autoptimize_filter_imgopt_do', '__return_false' );
+			add_filter( 'autoptimize_filter_imgopt_should_lazyload', '__return_false' );
+			add_filter( 'autoptimize_filter_imgopt_lazyload_enabled', '__return_false' );
 			return __DIR__ . '/vorlage-mitglieder.php';
 		}
 		return $template;

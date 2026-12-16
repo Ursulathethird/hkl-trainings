@@ -973,7 +973,7 @@ fetch(<?php echo wp_json_encode( $daten ); ?>,{credentials:'same-origin',cache:'
 				$l     = $l ? $l : 'ja';
 				$best  = self::bestand( $p->ID );
 				$var   = array_filter( array_map( 'trim', explode( ',', (string) get_post_meta( $p->ID, '_hkl_varianten', true ) ) ) );
-				$bild  = get_the_post_thumbnail( $p->ID, 'medium_large', array( 'loading' => 'lazy', 'alt' => esc_attr( get_the_title( $p ) ) ) );
+				$bild  = get_the_post_thumbnail( $p->ID, 'medium_large', array( 'loading' => 'lazy', 'class' => 'skip-lazy no-lazy', 'data-no-lazy' => '1', 'data-skip-lazy' => '1', 'alt' => esc_attr( get_the_title( $p ) ) ) );
 				$leer  = 'ja' === $l && null !== $best && $best <= 0;
 				$html .= '<div class="hkl-karte">' . ( $bild ? '<div class="bild">' . $bild . '</div>' : '' ) . '<div class="inh">';
 				$html .= '<div class="titel">' . esc_html( get_the_title( $p ) ) . self::bearbeiten_link( $p->ID ) . '</div>';
