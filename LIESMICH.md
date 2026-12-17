@@ -2,6 +2,13 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.17: Zahlungsrhythmus auch bei offener Rechnung wechseln
+
+- Wer unter «Meine Zahlungen» (oder der Kassier beim Mitglied bzw. in der Jahresrechnung) von jährlich auf halb- oder vierteljährlich wechselt oder umgekehrt, bekommt sofort eine neue Rechnung im neuen Rhythmus. Die offene alte Rechnung verschwindet aus der Liste.
+- Bereits bezahlte Raten werden angerechnet: Wer das 1. Semester schon bezahlt hat und auf Quartal wechselt, bekommt die nächste Rechnung erst im Juli für das 3. Quartal. Es erscheint nichts als offen oder überfällig.
+- Eine neu ausgestellte Rechnung ist frühestens zum Termin der alten fällig und nie schon überfällig (sonst 30 Tage ab heute).
+- **Zahlungsabgleich:** Die Nummer der ersetzten Rechnung bleibt erkennbar. Zahlt jemand trotzdem noch die alte Rechnung (gleicher Betrag), gilt sie als bezahlt, und die neuen Raten für diesen Zeitraum fallen weg. Zahlt jemand mit der alten Nummer den Betrag der neuen Rechnung, wird die neue verbucht. Ohne Rechnungsnummer schlägt der Abgleich die ersetzte Rechnung vor (in der Auswahl mit «(ersetzt)» markiert). Nur wenn derselbe Zeitraum schon bezahlt ist, kommt «Doppelzahlung?» zur Prüfung.
+
 ## Neu in Version 2.16.3
 
 - Das Info-Fenster unten am Kalender öffnet sich jetzt direkt unter dem Knopf im Seitenfluss und wird nicht mehr abgeschnitten. Alle Turnhallen, Ausrüstungs-Icons und Hinweise sind vollständig sichtbar.

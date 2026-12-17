@@ -135,9 +135,12 @@ final class HKL_Jahresrechnung {
 				return false;
 			}
 		}
-		$t = HKL_Zahlungen::table();
-		foreach ( $rs as $r ) {
-			$wpdb->delete( $t, array( 'id' => (int) $r->id ) );
+		foreach ( HKL_Kasse::beitrag_zeilen( $u->ID, $jahr ) as $r ) {
+			if ( null !== $r->von ) {
+				HKL_Kasse::ersetzen( $r, $u->ID, $jahr ); // Nummer bleibt für den Zahlungsabgleich erkennbar
+			} else {
+				$wpdb->delete( HKL_Zahlungen::table(), array( 'id' => (int) $r->id ) );
+			}
 		}
 		foreach ( array( '', '_bis', '_summe' ) as $s ) {
 			delete_user_meta( $u->ID, 'hkl_jb_' . (int) $jahr . $s );
@@ -322,14 +325,16 @@ final class HKL_Jahresrechnung {
 				update_user_meta( $id, HKL_Verein::META_NOTIZ, sanitize_text_field( $p['notiz'][ $id ] ) );
 			}
 			$rh = isset( $p['rh'][ $id ] ) ? sanitize_key( $p['rh'][ $id ] ) : '';
-			if ( isset( HKL_Kasse::rhythmen()[ $rh ] ) && $rh !== HKL_Kasse::rhythmus( $id ) ) {
+			$rh_wechsel = isset( HKL_Kasse::rhythmen()[ $rh ] ) && $rh !== HKL_Kasse::rhythmus( $id );
+			if ( $rh_wechsel ) {
 				update_user_meta( $id, HKL_Kasse::META_RHYTH, $rh );
 			}
 			$nachher = array( get_user_meta( $id, HKL_Verein::META_PROZENT, true ), get_user_meta( $id, HKL_Verein::META_BEITRAG, true ), HKL_Kasse::rhythmus( $id ) );
 			if ( $vorher != $nachher ) { // phpcs:ignore Universal.Operators.StrictComparisons
 				$n++;
-				if ( self::rechnungen( $u, $jahr ) ) {
-					self::neu_berechnen( $u, $jahr ); // bereits erzeugte, noch nicht verschickte Rechnung nachführen
+				if ( self::rechnungen( $u, $jahr ) && ! self::neu_berechnen( $u, $jahr ) && $rh_wechsel ) {
+					// Schon verschickt oder teilweise bezahlt: offene Raten im neuen Rhythmus neu ausstellen.
+					HKL_Kasse::rhythmus_umstellen( $id, $jahr );
 				}
 			}
 		}

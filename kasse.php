@@ -120,9 +120,9 @@ final class HKL_Kasse {
 		}
 		check_admin_referer( 'hkl_rhythmus_' . $uid );
 		$r = isset( $_POST['rhythmus'] ) ? sanitize_key( $_POST['rhythmus'] ) : 'jahr';
-		update_user_meta( $uid, self::META_RHYTH, isset( self::rhythmen()[ $r ] ) ? $r : 'jahr' );
+		$neu = self::rhythmus_setzen( $uid, $r );
 		$url = wp_get_referer() ? wp_get_referer() : home_url( '/' );
-		wp_safe_redirect( add_query_arg( 'hkl_msg', 'rhythmus', remove_query_arg( 'hkl_msg', strtok( $url, '#' ) ) ) . '#hkl-rhythmus' );
+		wp_safe_redirect( add_query_arg( 'hkl_msg', $neu ? 'rhythmus_neu' : 'rhythmus', remove_query_arg( 'hkl_msg', strtok( $url, '#' ) ) ) . '#hkl-rhythmus' );
 		exit;
 	}
 
@@ -133,16 +133,17 @@ final class HKL_Kasse {
 			return '';
 		}
 		$akt  = self::rhythmus( $uid );
-		$ok   = isset( $_GET['hkl_msg'] ) && 'rhythmus' === $_GET['hkl_msg']; // phpcs:ignore WordPress.Security.NonceVerification
+		$msg  = isset( $_GET['hkl_msg'] ) ? sanitize_key( $_GET['hkl_msg'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$ok   = in_array( $msg, array( 'rhythmus', 'rhythmus_neu' ), true );
 		$html = '<details id="hkl-rhythmus" class="hkl-rhythmus" style="margin:0 0 14px;background:#f6f8fa;border-radius:6px;padding:8px 12px"' . ( $ok ? ' open' : '' ) . '><summary>🗓 Mitgliederbeitrag: ' . esc_html( self::rhythmus_kurz( $akt ) === 'Jahr' ? 'jährlich' : ( 'Semester' === self::rhythmus_kurz( $akt ) ? 'halbjährlich' : 'vierteljährlich' ) ) . ' bezahlen (ändern)</summary>';
 		if ( $ok ) {
-			$html .= '<p class="ok" style="margin:8px 0">Gespeichert. Die Wahl gilt für alle Beitragsrechnungen, die noch nicht erstellt sind.</p>';
+			$html .= '<p class="ok" style="margin:8px 0">' . ( 'rhythmus_neu' === $msg ? 'Gespeichert. Deine offene Beitragsrechnung wurde durch eine neue im gewählten Rhythmus ersetzt. Bereits bezahlte Raten sind angerechnet.' : 'Gespeichert. Die Wahl gilt für alle Beitragsrechnungen, die noch offen sind oder noch kommen.' ) . '</p>';
 		}
 		$html .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin-top:8px"><input type="hidden" name="action" value="hkl_rhythmus"><input type="hidden" name="user_id" value="' . (int) $uid . '">' . wp_nonce_field( 'hkl_rhythmus_' . $uid, '_wpnonce', true, false );
 		foreach ( self::rhythmen() as $k => $l ) {
 			$html .= '<label style="display:block;margin:4px 0"><input type="radio" name="rhythmus" value="' . esc_attr( $k ) . '"' . checked( $akt, $k, false ) . '> ' . esc_html( $l ) . '</label>';
 		}
-		$html .= '<p><small>Der Jahresbeitrag bleibt gleich, er wird nur aufgeteilt. Eine bereits erstellte Rechnung bleibt, wie sie ist.</small></p><button type="submit" class="hkl-qr-print">Speichern</button></form></details>';
+		$html .= '<p><small>Der Jahresbeitrag bleibt gleich, er wird nur aufgeteilt. Eine noch offene Beitragsrechnung wird durch eine neue ersetzt, bereits bezahlte Raten werden angerechnet. Hast du die alte Rechnung schon bezahlt, gilt deine Zahlung trotzdem.</small></p><button type="submit" class="hkl-qr-print">Speichern</button></form></details>';
 		return $html;
 	}
 
@@ -163,11 +164,7 @@ final class HKL_Kasse {
 		list( $betrag_jahr, $faellig_jahr, $hinweis ) = HKL_Verein::beitrag_fuer( $uid, $jahr );
 		$bis       = (int) get_user_meta( $uid, 'hkl_jb_' . $jahr . '_bis', true );
 		$summe     = (float) get_user_meta( $uid, 'hkl_jb_' . $jahr . '_summe', true );
-		$ein       = HKL_Verein::eintritt( $uid );
-		$ab_monat  = 1;
-		if ( $ein && (int) substr( $ein, 0, 4 ) === (int) $jahr && $ein > $jahr . '-' . get_option( HKL_Verein::OPT_FAELLIG, '01-31' ) && get_option( HKL_Verein::OPT_PRORATA, '1' ) ) {
-			$ab_monat = (int) substr( $ein, 5, 2 );
-		}
+		$ab_monat  = self::ab_monat( $uid, $jahr );
 		$bis   = max( $bis, $ab_monat - 1 );
 		$monat = null !== $monat ? (int) $monat : ( $jahr < $jetzt_jahr ? 12 : (int) current_time( 'n' ) );
 		if ( $bis >= $monat || $bis >= 12 ) {
@@ -209,6 +206,271 @@ final class HKL_Kasse {
 			update_user_meta( $uid, 'hkl_jb_' . $jahr, current_time( 'mysql' ) );
 		}
 		return true;
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * Zahlungsrhythmus wechseln, auch wenn schon eine Rechnung offen ist
+	 * ------------------------------------------------------------------ */
+
+	const OPT_ERSETZT = 'hkl_ersetzte_rechnungen'; // [posten_id => Daten der ersetzten Rechnung]
+
+	/** Erster Monat, für den im Jahr ein Beitrag geschuldet ist (Eintritt unter dem Jahr). */
+	public static function ab_monat( $uid, $jahr ) {
+		$ein = HKL_Verein::eintritt( $uid );
+		if ( $ein && (int) substr( $ein, 0, 4 ) === (int) $jahr && $ein > $jahr . '-' . get_option( HKL_Verein::OPT_FAELLIG, '01-31' ) && get_option( HKL_Verein::OPT_PRORATA, '1' ) ) {
+			return (int) substr( $ein, 5, 2 );
+		}
+		return 1;
+	}
+
+	/** Welche Monate deckt eine Beitragsrechnung ab? [von, bis] oder null, wenn nicht erkennbar. */
+	public static function monate( $bez, $uid, $jahr ) {
+		$jahr = (int) $jahr;
+		if ( 'Jahresbeitrag ' . $jahr === $bez ) {
+			return array( self::ab_monat( $uid, $jahr ), 12 );
+		}
+		$p = 'Mitgliederbeitrag ' . $jahr . ', ';
+		if ( 0 !== strpos( $bez, $p ) ) {
+			return null;
+		}
+		$rest = substr( $bez, strlen( $p ) );
+		if ( preg_match( '/^([1-4])\. Quartal$/', $rest, $m ) ) {
+			return array( ( (int) $m[1] - 1 ) * 3 + 1, (int) $m[1] * 3 );
+		}
+		if ( preg_match( '/^([12])\. Semester$/', $rest, $m ) ) {
+			return '1' === $m[1] ? array( 1, 6 ) : array( 7, 12 );
+		}
+		$mon = array_flip( array( 1 => 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember' ) );
+		$t   = explode( '–', $rest );
+		if ( isset( $mon[ $t[0] ] ) && ( 1 === count( $t ) || ( 2 === count( $t ) && isset( $mon[ $t[1] ] ) ) ) ) {
+			return array( $mon[ $t[0] ], $mon[ end( $t ) ] );
+		}
+		return null;
+	}
+
+	/** Beitragsrechnungen eines Mitglieds für ein Jahr, mit erkannten Monaten (Felder von/bis). */
+	public static function beitrag_zeilen( $uid, $jahr ) {
+		global $wpdb;
+		$u = get_userdata( (int) $uid );
+		if ( ! $u ) {
+			return array();
+		}
+		$t    = HKL_Zahlungen::table();
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE email = %s AND ( bezeichnung = %s OR bezeichnung LIKE %s ) ORDER BY faellig ASC, id ASC", strtolower( $u->user_email ), 'Jahresbeitrag ' . (int) $jahr, $wpdb->esc_like( 'Mitgliederbeitrag ' . (int) $jahr . ',' ) . '%' ) ); // phpcs:ignore WordPress.DB
+		foreach ( $rows as $r ) {
+			$m      = self::monate( $r->bezeichnung, $uid, $jahr );
+			$r->von = $m ? $m[0] : null;
+			$r->bis = $m ? $m[1] : null;
+		}
+		return $rows;
+	}
+
+	/** Abrechnungsstand (bis welcher Monat, welche Summe) aus den vorhandenen Rechnungen neu setzen. */
+	private static function stand_setzen( $uid, $jahr, $rows ) {
+		$bis   = 0;
+		$summe = 0.0;
+		foreach ( $rows as $r ) {
+			$bis    = max( $bis, (int) $r->bis );
+			$summe += (float) $r->betrag;
+		}
+		update_user_meta( $uid, 'hkl_jb_' . (int) $jahr . '_bis', $bis );
+		update_user_meta( $uid, 'hkl_jb_' . (int) $jahr . '_summe', (string) round( $summe, 2 ) );
+		if ( $bis >= 12 ) {
+			update_user_meta( $uid, 'hkl_jb_' . (int) $jahr, current_time( 'mysql' ) );
+		} else {
+			delete_user_meta( $uid, 'hkl_jb_' . (int) $jahr );
+		}
+	}
+
+	/** Offene Rechnung aus der Liste nehmen, aber merken: Zahlungen mit ihrer Nummer werden weiter erkannt. */
+	public static function ersetzen( $r, $uid, $jahr ) {
+		global $wpdb;
+		$alle = (array) get_option( self::OPT_ERSETZT, array() );
+		foreach ( $alle as $id => $x ) {
+			if ( (int) $x['jahr'] < (int) current_time( 'Y' ) - 2 ) {
+				unset( $alle[ $id ] );
+			}
+		}
+		$alle[ (int) $r->id ] = array(
+			'uid'         => (int) $uid,
+			'jahr'        => (int) $jahr,
+			'email'       => $r->email,
+			'bezeichnung' => $r->bezeichnung,
+			'betrag'      => (float) $r->betrag,
+			'faellig'     => $r->faellig,
+			'notiz'       => $r->notiz,
+			'referenz'    => $r->referenz,
+			'von'         => (int) $r->von,
+			'bis'         => (int) $r->bis,
+			'am'          => current_time( 'mysql' ),
+		);
+		update_option( self::OPT_ERSETZT, $alle, false );
+		$wpdb->delete( HKL_Zahlungen::table(), array( 'id' => (int) $r->id ) );
+	}
+
+	/** Daten einer ersetzten Rechnung oder null. */
+	public static function ersetzt( $id ) {
+		$alle = (array) get_option( self::OPT_ERSETZT, array() );
+		return isset( $alle[ (int) $id ] ) ? $alle[ (int) $id ] : null;
+	}
+
+	/** Ersetzte Rechnungen mit genau diesem Betrag (für die Zuordnung ohne Rechnungsnummer). */
+	public static function ersetzt_mit_betrag( $betrag ) {
+		$out = array();
+		foreach ( (array) get_option( self::OPT_ERSETZT, array() ) as $id => $x ) {
+			if ( abs( (float) $x['betrag'] - (float) $betrag ) < 0.005 ) {
+				$out[ (int) $id ] = $x;
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * Rhythmus speichern. Hat er sich geändert, werden offene Beitragsrechnungen des laufenden
+	 * (und schon begonnenen nächsten) Jahres durch neue im neuen Rhythmus ersetzt.
+	 * Rückgabe: Anzahl neu ausgestellter Rechnungen.
+	 */
+	public static function rhythmus_setzen( $uid, $r ) {
+		$r = isset( self::rhythmen()[ $r ] ) ? $r : 'jahr';
+		if ( self::rhythmus( $uid ) === $r ) {
+			update_user_meta( $uid, self::META_RHYTH, $r ); // «gewählt» merken
+			return 0;
+		}
+		update_user_meta( $uid, self::META_RHYTH, $r );
+		$jahr = (int) current_time( 'Y' );
+		return self::rhythmus_umstellen( $uid, $jahr ) + self::rhythmus_umstellen( $uid, $jahr + 1 );
+	}
+
+	/**
+	 * Offene Beitragsrechnungen ab der letzten bezahlten Rate ersetzen und im aktuellen Rhythmus neu ausstellen.
+	 * Bezahlte Raten bleiben und werden angerechnet: Wer schon das 1. Semester bezahlt hat und auf Quartal
+	 * wechselt, bekommt die nächste Rechnung erst für das 3. Quartal.
+	 */
+	public static function rhythmus_umstellen( $uid, $jahr ) {
+		$u    = get_userdata( (int) $uid );
+		$rows = $u ? self::beitrag_zeilen( $uid, $jahr ) : array();
+		if ( ! $rows ) {
+			return 0; // noch nichts ausgestellt: Die nächste Rechnung kommt ohnehin im neuen Rhythmus.
+		}
+		$bezahlt_bis = 0;
+		foreach ( $rows as $x ) {
+			if ( null === $x->von ) {
+				return 0; // von Hand geänderte Bezeichnung: nichts automatisch anfassen
+			}
+			if ( $x->bezahlt_am ) {
+				$bezahlt_bis = max( $bezahlt_bis, (int) $x->bis );
+			}
+		}
+		$bleibt = array();
+		$weg    = array();
+		foreach ( $rows as $x ) {
+			if ( ! $x->bezahlt_am && (int) $x->von > $bezahlt_bis ) {
+				$weg[] = $x;
+			} else {
+				$bleibt[] = $x;
+			}
+		}
+		if ( ! $weg ) {
+			return 0;
+		}
+		$ab         = min( wp_list_pluck( $weg, 'von' ) );
+		$frist_alt  = max( wp_list_pluck( $weg, 'faellig' ) );
+		foreach ( $weg as $x ) {
+			self::ersetzen( $x, $uid, $jahr );
+		}
+		self::stand_setzen( $uid, $jahr, $bleibt );
+		$monat = (int) $jahr === (int) current_time( 'Y' ) ? max( $ab, (int) current_time( 'n' ) ) : $ab;
+		self::beitrag_rate( $u, (int) $jahr, $monat );
+		return self::neue_fristen( $uid, $jahr, wp_list_pluck( $rows, 'id' ), $frist_alt );
+	}
+
+	/** Neu ausgestellte Raten: Frist nie vor der alten und nie in der Vergangenheit. */
+	private static function neue_fristen( $uid, $jahr, $alte_ids, $frist_alt ) {
+		global $wpdb;
+		$heute = current_time( 'Y-m-d' );
+		$n     = 0;
+		foreach ( self::beitrag_zeilen( $uid, $jahr ) as $x ) {
+			if ( in_array( $x->id, $alte_ids, false ) || $x->bezahlt_am ) { // phpcs:ignore WordPress.PHP.StrictInArray
+				continue;
+			}
+			$n++;
+			$f = max( (string) $x->faellig, (string) $frist_alt );
+			if ( $f < $heute ) {
+				$f = gmdate( 'Y-m-d', strtotime( $heute . ' +30 days' ) );
+			}
+			if ( $f !== $x->faellig ) {
+				$wpdb->update( HKL_Zahlungen::table(), array( 'faellig' => $f ), array( 'id' => (int) $x->id ) );
+			}
+		}
+		return $n;
+	}
+
+	/**
+	 * Zahlung für eine ersetzte Rechnung: Passt der Betrag zur alten Rechnung, gilt sie als bezahlt
+	 * (sie kommt mit derselben Nummer zurück), und die neuen offenen Raten für diesen Zeitraum fallen weg.
+	 * Passt der Betrag zu einer neuen offenen Rate, wird diese verbucht. Rückgabe: [status, posten_id, hinweis].
+	 */
+	public static function ersetzt_bezahlt( $id, $betrag, $datum ) {
+		global $wpdb;
+		$x = self::ersetzt( $id );
+		if ( ! $x ) {
+			return null;
+		}
+		$uid  = (int) $x['uid'];
+		$jahr = (int) $x['jahr'];
+		$u    = get_userdata( $uid );
+		$rows = $u ? self::beitrag_zeilen( $uid, $jahr ) : array();
+		$offen = array_values( array_filter( $rows, function ( $r ) { return ! $r->bezahlt_am; } ) );
+		$nr    = 'Rechnung HKL' . (int) $id . ' (' . $x['bezeichnung'] . ')';
+		if ( abs( (float) $x['betrag'] - (float) $betrag ) >= 0.005 ) {
+			foreach ( $offen as $r ) {
+				if ( abs( (float) $r->betrag - (float) $betrag ) < 0.005 ) {
+					return array( 'verbucht', (int) $r->id, $nr . ' ersetzt, Betrag passt zur neuen Rechnung.' );
+				}
+			}
+			return array( 'pruefen', $offen ? (int) $offen[0]->id : null, $nr . ' ersetzt. Betrag weicht ab: alte Rechnung ' . HKL_Zahlungen::chf( $x['betrag'] ) . '.' );
+		}
+		if ( ! $u ) {
+			return array( 'pruefen', null, $nr . ' wurde ersetzt, Mitglied nicht gefunden.' );
+		}
+		foreach ( $rows as $r ) {
+			if ( $r->bezahlt_am && null !== $r->von && (int) $r->von <= (int) $x['bis'] && (int) $r->bis >= (int) $x['von'] ) {
+				return array( 'pruefen', null, $nr . ' ersetzt, Zeitraum schon bezahlt. Doppelzahlung?' );
+			}
+		}
+		// Neue offene Raten ab Beginn der alten Rechnung zurücknehmen (ihre Nummern bleiben erkennbar).
+		$bleibt = array();
+		foreach ( $rows as $r ) {
+			if ( ! $r->bezahlt_am && null !== $r->von && (int) $r->bis >= (int) $x['von'] ) {
+				self::ersetzen( $r, $uid, $jahr );
+			} else {
+				$bleibt[] = $r;
+			}
+		}
+		$wpdb->insert( // phpcs:ignore WordPress.DB
+			HKL_Zahlungen::table(),
+			array(
+				'id'          => (int) $id,
+				'email'       => strtolower( $u->user_email ),
+				'bezeichnung' => $x['bezeichnung'],
+				'betrag'      => $x['betrag'],
+				'faellig'     => $x['faellig'],
+				'bezahlt_am'  => $datum ? $datum : current_time( 'Y-m-d' ),
+				'notiz'       => $x['notiz'],
+				'referenz'    => (string) $x['referenz'],
+				'updated_at'  => current_time( 'mysql' ),
+			)
+		);
+		$alle = (array) get_option( self::OPT_ERSETZT, array() );
+		unset( $alle[ (int) $id ] );
+		update_option( self::OPT_ERSETZT, $alle, false );
+		$zurueck       = (object) array( 'bis' => $x['bis'], 'betrag' => $x['betrag'] );
+		$bleibt[]      = $zurueck;
+		self::stand_setzen( $uid, $jahr, $bleibt );
+		if ( $jahr <= (int) current_time( 'Y' ) ) {
+			self::beitrag_rate( $u, $jahr ); // falls schon eine weitere Rate fällig ist
+		}
+		return array( 'verbucht', (int) $id, $nr . ' bezahlt (war ersetzt). Neue Raten für diesen Zeitraum entfallen.' );
 	}
 
 	/* ------------------------------------------------------------------ *

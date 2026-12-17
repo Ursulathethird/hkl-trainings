@@ -297,6 +297,9 @@ class HKL_Abgleich {
 		global $wpdb;
 		$pid = self::posten_aus_text( $e['mitteilung'] . ' ' . ( isset( $e['roh'] ) ? $e['roh'] : '' ) );
 		$p   = self::posten( $pid );
+		if ( ! $p && $pid && HKL_Kasse::ersetzt( $pid ) ) {
+			return array( 'ersetzt', $pid, '' ); // Rechnung wurde durch einen neuen Zahlungsrhythmus ersetzt, siehe speichern()
+		}
 		if ( $p ) {
 			if ( $p->bezahlt_am ) {
 				return array( 'pruefen', (int) $p->id, 'Rechnung HKL' . (int) $p->id . ' ist bereits bezahlt. Doppelzahlung?' );
@@ -314,6 +317,14 @@ class HKL_Abgleich {
 		}
 		if ( 1 === count( $kand ) ) {
 			return array( 'vorschlag', (int) $kand[0]->id, 'Nur der Betrag passt. Bitte prüfen.' );
+		}
+		if ( ! $kand ) {
+			// Betrag einer ersetzten Rechnung (z.B. altes Semester bezahlt, inzwischen auf Quartal umgestellt)?
+			foreach ( HKL_Kasse::ersetzt_mit_betrag( (float) $e['betrag'] ) as $id => $x ) {
+				if ( self::name_passt( $e['name'], $x['email'] ) ) {
+					return array( 'vorschlag', (int) $id, 'Betrag und Name passen zu einer ersetzten Rechnung (neuer Zahlungsrhythmus). Verbuchen rechnet sie an.' );
+				}
+			}
 		}
 		return array( 'offen', null, $kand ? count( $kand ) . ' offene Rechnungen mit diesem Betrag.' : 'Keine passende offene Rechnung gefunden.' );
 	}
@@ -334,6 +345,9 @@ class HKL_Abgleich {
 			return 'doppelt';
 		}
 		list( $st, $pid, $hinweis ) = self::zuordnen( $e );
+		if ( 'ersetzt' === $st ) {
+			list( $st, $pid, $hinweis ) = HKL_Kasse::ersetzt_bezahlt( $pid, (float) $e['betrag'], $e['datum'] );
+		}
 		$wpdb->insert(
 			$t,
 			array(
@@ -345,7 +359,7 @@ class HKL_Abgleich {
 				'mitteilung' => mb_substr( sanitize_text_field( $e['mitteilung'] ), 0, 255 ),
 				'posten_id'  => $pid,
 				'status'     => $st,
-				'hinweis'    => $hinweis,
+				'hinweis'    => mb_substr( (string) $hinweis, 0, 190 ),
 				'created_at' => current_time( 'mysql' ),
 			)
 		);
@@ -390,6 +404,17 @@ class HKL_Abgleich {
 		if ( 'verbuchen' === $was ) {
 			$pid = isset( $_POST['posten'] ) ? (int) $_POST['posten'] : 0;
 			$p   = self::posten( $pid );
+			if ( ! $p && $pid && HKL_Kasse::ersetzt( $pid ) ) {
+				// Ersetzte Rechnung: wieder einsetzen und als bezahlt verbuchen (Betrag gilt wie auf der alten Rechnung).
+				$x = HKL_Kasse::ersetzt( $pid );
+				list( $st, $pid2, $hinweis ) = HKL_Kasse::ersetzt_bezahlt( $pid, (float) $x['betrag'], $e->datum ? $e->datum : current_time( 'Y-m-d' ) );
+				if ( 'verbucht' !== $st ) {
+					$wpdb->update( $t, array( 'status' => 'pruefen', 'hinweis' => mb_substr( (string) $hinweis, 0, 190 ) ), array( 'id' => $id ) );
+					self::zurueck( 'ab_wahl' );
+				}
+				$wpdb->update( $t, array( 'status' => 'verbucht', 'posten_id' => $pid2, 'hinweis' => mb_substr( 'Vom Kassier zugeordnet. ' . $hinweis, 0, 190 ) ), array( 'id' => $id ) );
+				self::zurueck( 'ab_verbucht' );
+			}
 			if ( ! $p ) {
 				self::zurueck( 'ab_wahl' );
 			}
@@ -510,6 +535,10 @@ class HKL_Abgleich {
 			}
 		);
 		$h = '<select name="posten" style="max-width:260px"><option value="">Rechnung wählen …</option>';
+		foreach ( HKL_Kasse::ersetzt_mit_betrag( $betrag ) as $id => $x ) {
+			$u  = get_user_by( 'email', $x['email'] );
+			$h .= '<option value="' . (int) $id . '"' . selected( (int) $vorschlag, (int) $id, false ) . '>' . esc_html( ( $u ? HKL_Verein::name( $u ) : $x['email'] ) . ' · ' . $x['bezeichnung'] . ' (ersetzt) · ' . HKL_Zahlungen::chf( $x['betrag'] ) ) . '</option>';
+		}
 		foreach ( $rows as $r ) {
 			$u  = get_user_by( 'email', $r->email );
 			$h .= '<option value="' . (int) $r->id . '"' . selected( (int) $vorschlag, (int) $r->id, false ) . '>' . esc_html( ( $u ? HKL_Verein::name( $u ) : $r->email ) . ' · ' . $r->bezeichnung . ' · ' . HKL_Zahlungen::chf( $r->betrag ) ) . '</option>';

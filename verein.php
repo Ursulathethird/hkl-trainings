@@ -432,8 +432,9 @@ final class HKL_Verein {
 		}
 		update_user_meta( $uid, self::META_NOTIZ, self::p( 'notiz' ) );
 		$rh = self::p( 'rhythmus' );
+		$rh_neu = null;
 		if ( isset( HKL_Kasse::rhythmen()[ $rh ] ) ) {
-			update_user_meta( $uid, HKL_Kasse::META_RHYTH, $rh );
+			$rh_neu = $rh; // erst unten setzen, nachdem Ermässigung und Eintritt gespeichert sind
 		}
 		$ein = self::p( 'eintritt' );
 		if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $ein ) ) {
@@ -447,6 +448,9 @@ final class HKL_Verein {
 			$t = HKL_Zahlungen::table();
 			list( $b, , $hinweis ) = self::beitrag_fuer( $uid, $jahr );
 			$wpdb->query( $wpdb->prepare( "UPDATE {$t} SET betrag = %f, notiz = %s, updated_at = %s WHERE email = %s AND bezeichnung = %s AND bezahlt_am IS NULL", $b, $hinweis, current_time( 'mysql' ), strtolower( $u->user_email ), 'Jahresbeitrag ' . $jahr ) ); // phpcs:ignore WordPress.DB
+		}
+		if ( null !== $rh_neu ) {
+			HKL_Kasse::rhythmus_setzen( $uid, $rh_neu ); // offene Beitragsrechnung im neuen Rhythmus neu ausstellen
 		}
 		self::lauf( $u ); // z.B. wieder aktiv gesetzt: fehlenden Beitrag anlegen
 		self::zurueck( 'ok', 'hkl-m-' . $uid );
