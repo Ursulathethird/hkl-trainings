@@ -33,6 +33,7 @@ final class HKL_Bereich {
 		add_filter( 'get_pages', array( __CLASS__, 'seitenliste_filtern' ) );
 		add_filter( 'render_block', array( __CLASS__, 'navigationsblock_filtern' ), 10, 2 );
 		add_filter( 'template_include', array( __CLASS__, 'vorlage' ), 99 );
+		add_action( 'wp', array( __CLASS__, 'bildoptimierung_pruefen' ), 1 );
 		add_action( 'admin_init', array( __CLASS__, 'einstellung_registrieren' ) );
 		add_filter( 'wp_nav_menu_items', array( __CLASS__, 'menue_login' ), 10, 2 );
 		add_filter( 'render_block', array( __CLASS__, 'navigation_login' ), 20, 2 );
@@ -188,6 +189,29 @@ final class HKL_Bereich {
 		return $html;
 	}
 
+	/**
+	 * Mitgliederseiten nicht von Autoptimize/ShortPixel umbauen lassen: Bilder kommen direkt von der eigenen
+	 * Website (kein CDN, kein Lazy-Load-Skript nötig), unabhängig vom ShortPixel-Guthaben.
+	 * Muss vor Autoptimize (Hook «wp», Priorität 10) laufen.
+	 */
+	public static function ohne_bildoptimierung() {
+		add_filter( 'autoptimize_filter_noptimize', '__return_true' );
+		add_filter( 'autoptimize_filter_imgopt_do', '__return_false' );
+		add_filter( 'autoptimize_filter_imgopt_do_css', '__return_false' );
+		add_filter( 'autoptimize_filter_imgopt_should_lazyload', '__return_false' );
+		add_filter( 'autoptimize_filter_imgopt_lazyload_enabled', '__return_false' );
+	}
+
+	public static function bildoptimierung_pruefen() {
+		if ( '0' === get_option( 'hkl_eigenes_layout', '1' ) || ! is_singular( 'page' ) ) {
+			return;
+		}
+		$id = get_queried_object_id();
+		if ( get_post_meta( $id, self::META_PRIVAT, true ) || $id === (int) get_option( HKL_Konto::OPT_SEITE ) ) {
+			self::ohne_bildoptimierung();
+		}
+	}
+
 	/** Eigenes Layout für Mitgliederseiten und die Login-Seite (abschaltbar unter Einstellungen › Allgemein). */
 	public static function vorlage( $template ) {
 		if ( '0' === get_option( 'hkl_eigenes_layout', '1' ) || ! is_singular( 'page' ) ) {
@@ -195,12 +219,7 @@ final class HKL_Bereich {
 		}
 		$id = get_queried_object_id();
 		if ( get_post_meta( $id, self::META_PRIVAT, true ) || $id === (int) get_option( HKL_Konto::OPT_SEITE ) ) {
-			// Mitgliederseiten nicht von Autoptimize/ShortPixel umbauen lassen: Bilder kommen direkt von der eigenen
-			// Website (kein CDN, kein Lazy-Load-Skript nötig), unabhängig vom ShortPixel-Guthaben.
-			add_filter( 'autoptimize_filter_noptimize', '__return_true' );
-			add_filter( 'autoptimize_filter_imgopt_do', '__return_false' );
-			add_filter( 'autoptimize_filter_imgopt_should_lazyload', '__return_false' );
-			add_filter( 'autoptimize_filter_imgopt_lazyload_enabled', '__return_false' );
+			self::ohne_bildoptimierung();
 			return __DIR__ . '/vorlage-mitglieder.php';
 		}
 		return $template;
