@@ -360,6 +360,7 @@ final class HKL_Einladungen {
 				update_user_meta( $user_id, self::META_AKT, time() );
 				delete_user_meta( $user_id, self::META_HASH );
 				delete_user_meta( $user_id, self::META_BIS );
+				do_action( 'hkl_neues_mitglied', $user_id );
 				wp_set_current_user( $user_id );
 				wp_set_auth_cookie( $user_id, true );
 				wp_safe_redirect( add_query_arg( 'hkl_msg', 'willkommen', self::ziel_url() ) );

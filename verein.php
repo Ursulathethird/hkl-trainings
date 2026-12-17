@@ -658,6 +658,7 @@ final class HKL_Verein {
 		);
 		$meld += HKL_Jahresrechnung::meldungen();
 		$meld += HKL_Abgleich::meldungen();
+		$meld += HKL_Willkommen::meldungen();
 		$meld_n = isset( $_GET['hkl_n'] ) ? (int) $_GET['hkl_n'] : 0; // phpcs:ignore WordPress.Security.NonceVerification
 		if ( isset( $meld[ $msg ] ) ) {
 			$html .= '<div class="msg' . ( $meld[ $msg ][1] ? '' : ' f' ) . '">' . esc_html( sprintf( $meld[ $msg ][0], $meld_n ) ) . '</div>';
@@ -712,7 +713,7 @@ final class HKL_Verein {
 
 		// Reiter.
 		$ab_n  = (int) $GLOBALS['wpdb']->get_var( 'SELECT COUNT(*) FROM ' . HKL_Abgleich::table() . " WHERE status IN ('offen','vorschlag','pruefen')" ); // phpcs:ignore WordPress.DB
-		$html .= '<div class="tabs" role="tablist"><button type="button" data-tab="mitglieder" class="an">👥 Mitglieder</button><button type="button" data-tab="ueberfaellig">⚠️ Überfällig' . ( $ueber ? ' (' . count( $ueber ) . ')' : '' ) . '</button><button type="button" data-tab="kasse">📒 Einnahmen &amp; Ausgaben</button><button type="button" data-tab="ab">💳 Zahlungseingänge' . ( $ab_n ? ' (' . (int) $ab_n . ')' : '' ) . '</button><button type="button" data-tab="jr">🧾 Jahresrechnung</button><button type="button" data-tab="posten">➕ Posten / Gutschrift</button><button type="button" data-tab="einst">⚙️ Einstellungen</button></div>';
+		$html .= '<div class="tabs" role="tablist"><button type="button" data-tab="mitglieder" class="an">👥 Mitglieder</button><button type="button" data-tab="ueberfaellig">⚠️ Überfällig' . ( $ueber ? ' (' . count( $ueber ) . ')' : '' ) . '</button><button type="button" data-tab="kasse">📒 Einnahmen &amp; Ausgaben</button><button type="button" data-tab="ab">💳 Zahlungseingänge' . ( $ab_n ? ' (' . (int) $ab_n . ')' : '' ) . '</button><button type="button" data-tab="jr">🧾 Jahresrechnung</button><button type="button" data-tab="posten">➕ Posten / Gutschrift</button><button type="button" data-tab="wk">✉️ Willkommensmail</button><button type="button" data-tab="einst">⚙️ Einstellungen</button></div>';
 
 		/* --- Reiter Mitglieder --- */
 		$html .= '<div class="tab an" id="tab-mitglieder">';
@@ -845,6 +846,7 @@ final class HKL_Verein {
 
 		/* --- Reiter Jahresrechnung --- */
 		$html .= '<div class="tab" id="tab-ab"><div class="karte">' . HKL_Abgleich::abschnitt() . '</div></div>';
+		$html .= '<div class="tab" id="tab-wk"><div class="karte">' . HKL_Willkommen::abschnitt() . '</div></div>';
 		$html .= '<div class="tab" id="tab-jr"><div class="karte">' . HKL_Jahresrechnung::abschnitt( $wahl ) . '</div></div>';
 
 		/* --- Reiter Posten erfassen --- */

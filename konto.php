@@ -234,6 +234,7 @@ final class HKL_Konto {
 		$post  = '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 
 		$html = '<h3>Hallo ' . esc_html( $name ) . '</h3>';
+		$html .= class_exists( 'HKL_Willkommen' ) ? HKL_Willkommen::kasten() : '';
 		if ( isset( $texte[ $msg ] ) ) {
 			$html .= '<div class="' . ( $texte[ $msg ][1] ? 'hkl-okbox' : 'hkl-fehlerbox' ) . '">' . esc_html( $texte[ $msg ][0] ) . '</div>';
 		}

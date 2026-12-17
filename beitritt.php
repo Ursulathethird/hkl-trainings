@@ -394,6 +394,7 @@ Rechtliches
 		);
 
 		self::mail_vorstand( $user_id, $w );
+		do_action( 'hkl_neues_mitglied', $user_id );
 
 		wp_set_current_user( $user_id );
 		wp_set_auth_cookie( $user_id, true );

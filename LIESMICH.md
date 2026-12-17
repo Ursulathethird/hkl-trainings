@@ -2,6 +2,13 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.17: Willkommensmail und WhatsApp-Gruppe
+
+- Neuer Reiter **«✉️ Willkommensmail»** unter Mitglieder & Beiträge (auch im Backend unter Einstellungen › Willkommensmail): Betreff und Text bearbeiten, Vorschau mit dem eigenen Namen, Testmail an sich selbst.
+- Die Willkommensmail geht automatisch an jedes neue Mitglied, sobald das Konto aktiv ist (Beitrittsformular oder Einladungslink). Jede Person erhält sie nur einmal. Abschaltbar mit einem Häkchen.
+- Platzhalter: {vorname}, {nachname}, {email}, {login}, {kalender}, {konto}, {whatsapp}.
+- Link zur WhatsApp-Gruppe im selben Reiter. Er erscheint nur eingeloggten Mitgliedern: als «💬 WhatsApp» im Menü des Mitgliederbereichs und als Kasten unter «Mein Konto». Öffentlich ist er nirgends sichtbar.
+
 ## Neu in Version 2.16.3
 
 - Das Info-Fenster unten am Kalender öffnet sich jetzt direkt unter dem Knopf im Seitenfluss und wird nicht mehr abgeschnitten. Alle Turnhallen, Ausrüstungs-Icons und Hinweise sind vollständig sichtbar.
@@ -291,4 +298,4 @@ Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
 - Wird ein Training gelöscht, werden seine Anmeldungen mitgelöscht. Wird ein Benutzer gelöscht, ebenso.
 - Die Daten liegen in der Tabelle `wp_hkl_anmeldungen` (Präfix je nach Installation). Beim Deaktivieren bleibt alles erhalten.
 - Datum und Monatsnamen sind fix auf Deutsch, unabhängig von der Spracheinstellung.
-- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.16.3). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
+- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.17.0). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.

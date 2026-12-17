@@ -77,7 +77,7 @@ a{color:#1565c0}
 	<nav class="hm-nav" aria-label="Mitgliederbereich">
 		<ul>
 			<?php foreach ( $hkl_menue as $hkl_m ) : ?>
-				<li<?php echo ! empty( $hkl_m['rechts'] ) ? ' class="rechts"' : ''; ?>><a href="<?php echo esc_url( $hkl_m['url'] ); ?>"<?php echo ( $hkl_m['id'] && (int) $hkl_m['id'] === (int) $hkl_aktuell ) ? ' class="aktiv" aria-current="page"' : ''; ?>><?php echo esc_html( $hkl_m['text'] ); ?><?php echo ! empty( $hkl_m['punkt'] ) ? '<span class="hm-punkt" title="Offene Zahlung"></span>' : ''; ?></a></li>
+				<li<?php echo ! empty( $hkl_m['rechts'] ) ? ' class="rechts"' : ''; ?>><a href="<?php echo esc_url( $hkl_m['url'] ); ?>"<?php echo ! empty( $hkl_m['extern'] ) ? ' target="_blank" rel="noopener"' : ''; ?><?php echo ( $hkl_m['id'] && (int) $hkl_m['id'] === (int) $hkl_aktuell ) ? ' class="aktiv" aria-current="page"' : ''; ?>><?php echo esc_html( $hkl_m['text'] ); ?><?php echo ! empty( $hkl_m['punkt'] ) ? '<span class="hm-punkt" title="Offene Zahlung"></span>' : ''; ?></a></li>
 			<?php endforeach; ?>
 		</ul>
 	</nav>
