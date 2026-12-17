@@ -131,18 +131,33 @@ class HKL_Compendium {
 			if ( '' === $b || '' === $t ) {
 				self::zurueck( 'comp_fehlt', '' );
 			}
+			$bild = isset( $p['bild'] ) ? esc_url_raw( trim( $p['bild'] ) ) : '';
+			$link = isset( $p['link'] ) ? esc_url_raw( trim( $p['link'] ) ) : '';
+			if ( ! empty( $_FILES['bild_datei']['name'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+				require_once ABSPATH . 'wp-admin/includes/file.php';
+				require_once ABSPATH . 'wp-admin/includes/media.php';
+				require_once ABSPATH . 'wp-admin/includes/image.php';
+				$typ = wp_check_filetype( sanitize_file_name( wp_unslash( $_FILES['bild_datei']['name'] ) ) ); // phpcs:ignore WordPress.Security
+				$att = in_array( $typ['ext'], array( 'jpg', 'jpeg', 'png', 'webp', 'gif' ), true ) ? media_handle_upload( 'bild_datei', 0 ) : new WP_Error( 'typ' );
+				if ( is_wp_error( $att ) ) {
+					$msg = 'comp_upload';
+				} else {
+					$gross = wp_get_attachment_image_src( $att, 'large' );
+					$bild  = $gross ? $gross[0] : wp_get_attachment_url( $att );
+				}
+			}
 			$gefunden = false;
 			foreach ( $liste as &$e ) {
 				if ( $id && $e['id'] === $id ) {
-					$e        = array( 'id' => $id, 'b' => $b, 'k' => $k, 'e' => $t );
+					$e        = array( 'id' => $id, 'b' => $b, 'k' => $k, 'e' => $t, 'bild' => $bild, 'link' => $link );
 					$gefunden = true;
 				}
 			}
 			unset( $e );
 			if ( ! $gefunden ) {
 				$id      = 'c' . substr( md5( $b . microtime() ), 0, 8 );
-				$liste[] = array( 'id' => $id, 'b' => $b, 'k' => $k, 'e' => $t );
-				$msg     = 'comp_neu';
+				$liste[] = array( 'id' => $id, 'b' => $b, 'k' => $k, 'e' => $t, 'bild' => $bild, 'link' => $link );
+				$msg     = 'comp_upload' === $msg ? $msg : 'comp_neu';
 			}
 		}
 		update_option( self::OPT, $liste, false );
@@ -162,15 +177,31 @@ class HKL_Compendium {
 	private static function formular( $e = null ) {
 		$id  = $e ? $e['id'] : '';
 		$pre = 'hkl-cf-' . ( $id ? $id : 'neu' ) . '-';
-		$h   = '<form class="cf" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="hkl_comp_speichern"><input type="hidden" name="id" value="' . esc_attr( $id ) . '">' . wp_nonce_field( 'hkl_comp', '_wpnonce', true, false );
+		$h   = '<form class="cf" method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="hkl_comp_speichern"><input type="hidden" name="id" value="' . esc_attr( $id ) . '">' . wp_nonce_field( 'hkl_comp', '_wpnonce', true, false );
 		$h  .= '<div class="cf-z"><div><label for="' . $pre . 'b">Begriff</label><input id="' . $pre . 'b" name="begriff" required value="' . esc_attr( $e ? $e['b'] : '' ) . '"></div>';
 		$h  .= '<div><label for="' . $pre . 'k">Kategorie</label><input id="' . $pre . 'k" name="kategorie" list="hkl-comp-kat" value="' . esc_attr( $e ? $e['k'] : '' ) . '" placeholder="z.B. Huten"></div></div>';
 		$h  .= '<label for="' . $pre . 'e">Erklärung</label><textarea id="' . $pre . 'e" name="erklaerung" required>' . esc_textarea( $e ? $e['e'] : '' ) . '</textarea>';
+		$h  .= '<div class="cf-z"><div><label for="' . $pre . 'i">Bild (Link) <small>optional, öffnet sich erst auf Klick</small></label><input id="' . $pre . 'i" name="bild" type="url" value="' . esc_attr( $e && ! empty( $e['bild'] ) ? $e['bild'] : '' ) . '" placeholder="https://…"></div>';
+		$h  .= '<div><label for="' . $pre . 'f">… oder Bild hochladen</label><input id="' . $pre . 'f" name="bild_datei" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></div></div>';
+		$h  .= '<label for="' . $pre . 'l">Link, z. B. Video <small>optional</small></label><input id="' . $pre . 'l" name="link" type="url" value="' . esc_attr( $e && ! empty( $e['link'] ) ? $e['link'] : '' ) . '" placeholder="https://www.youtube.com/…">';
 		$h  .= '<div class="cf-k"><button class="gruen">' . ( $id ? '💾 Speichern' : '➕ Begriff hinzufügen' ) . '</button>';
 		if ( $id ) {
 			$h .= '<button class="rot" name="loeschen" value="1" formnovalidate onclick="return confirm(\'Begriff «' . esc_js( $e['b'] ) . '» löschen?\')">🗑 Löschen</button>';
 		}
 		return $h . '</div></form>';
+	}
+
+	/** Kleine Knöpfe für Bild und Link neben dem Begriff. Bilder öffnen sich erst auf Klick. */
+	private static function extras( $e ) {
+		$h = '';
+		if ( ! empty( $e['bild'] ) ) {
+			$h .= ' <button type="button" class="x bild" data-bild="' . esc_url( $e['bild'] ) . '" data-titel="' . esc_attr( $e['b'] ) . '" title="Bild anzeigen" aria-label="Bild zu ' . esc_attr( $e['b'] ) . ' anzeigen">🖼️</button>';
+		}
+		if ( ! empty( $e['link'] ) ) {
+			$video = preg_match( '#(youtube\.com|youtu\.be|vimeo\.com|instagram\.com|tiktok\.com|facebook\.com/.*/videos)#i', $e['link'] );
+			$h    .= ' <a class="x" href="' . esc_url( $e['link'] ) . '" target="_blank" rel="noopener" title="' . ( $video ? 'Video öffnen' : 'Link öffnen' ) . '">' . ( $video ? '▶️' : '🔗' ) . '</a>';
+		}
+		return $h;
 	}
 
 	public static function shortcode() {
@@ -191,6 +222,7 @@ class HKL_Compendium {
 			'comp_neu'   => array( 'Begriff hinzugefügt.', true ),
 			'comp_weg'   => array( 'Begriff gelöscht.', true ),
 			'comp_fehlt' => array( 'Bitte Begriff und Erklärung ausfüllen.', false ),
+			'comp_upload' => array( 'Gespeichert, aber das Bild konnte nicht hochgeladen werden (JPG, PNG, WebP oder GIF).', false ),
 		);
 
 		$h  = '<div class="hkl-comp" id="hkl-comp"><style>
@@ -212,6 +244,10 @@ class HKL_Compendium {
 .hkl-comp .vs{background:#fff8e6;border:1px solid #f0d58a;border-radius:8px;padding:10px 12px;margin:0 0 16px}.hkl-comp .vs>summary{cursor:pointer;font-weight:700}
 .hkl-comp .msg{background:#eef6ee;border:1px solid #b9dcb9;border-radius:6px;padding:8px 12px;margin-bottom:12px}.hkl-comp .msg.f{background:#fdecea;border-color:#f5c2c0}
 .hkl-comp .leer{color:#666;font-style:italic}
+.hkl-comp .x{display:inline-flex;align-items:center;justify-content:center;width:28px;height:24px;margin-left:4px;vertical-align:1px;border:1px solid #ccc!important;border-radius:12px;background:#f6f6f6!important;font-size:.8em;text-decoration:none!important;cursor:pointer;padding:0;line-height:1}
+.hkl-comp .x:hover{background:#e8f0fb!important;border-color:#1565c0!important}
+.hkl-comp dialog{border:0;border-radius:10px;padding:0;max-width:min(92vw,900px);background:#111;box-shadow:0 10px 40px rgba(0,0,0,.5)}.hkl-comp dialog::backdrop{background:rgba(0,0,0,.75)}
+.hkl-comp dialog img{display:block;max-width:100%;max-height:80vh;margin:0 auto}.hkl-comp dialog .kopf{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#fff;padding:8px 12px;font-weight:600}.hkl-comp dialog .kopf button{background:#fff!important;color:#111!important;border:0;border-radius:14px;padding:3px 10px;cursor:pointer}
 </style>';
 		if ( isset( $meld[ $msg ] ) ) {
 			$h .= '<div class="msg' . ( $meld[ $msg ][1] ? '' : ' f' ) . '">' . esc_html( $meld[ $msg ][0] ) . '</div>';
@@ -242,7 +278,7 @@ class HKL_Compendium {
 			usort( $in, function ( $a, $b ) { return strcasecmp( remove_accents( $a['b'] ), remove_accents( $b['b'] ) ); } );
 			$h .= '<section class="kat" data-k="' . esc_attr( $k ) . '"><h3>' . esc_html( $k ) . '</h3><dl>';
 			foreach ( $in as $e ) {
-				$h .= '<div class="eintrag" id="hkl-c-' . esc_attr( $e['id'] ) . '" data-such="' . esc_attr( mb_strtolower( $e['b'] . ' ' . $e['e'] ) ) . '"><dt>' . esc_html( $e['b'] ) . '</dt><dd>' . esc_html( $e['e'] ) . '</dd>';
+				$h .= '<div class="eintrag" id="hkl-c-' . esc_attr( $e['id'] ) . '" data-such="' . esc_attr( mb_strtolower( $e['b'] . ' ' . $e['e'] ) ) . '"><dt>' . esc_html( $e['b'] ) . self::extras( $e ) . '</dt><dd>' . esc_html( $e['e'] ) . '</dd>';
 				if ( $darf ) {
 					$h .= '<details class="bearb"><summary>✏️ bearbeiten</summary>' . self::formular( $e ) . '</details>';
 				}
@@ -251,8 +287,11 @@ class HKL_Compendium {
 			$h .= '</dl></section>';
 		}
 		$h .= '<p class="leer" id="hkl-comp-leer" hidden>Kein Begriff gefunden.</p>';
+		$h .= '<dialog id="hkl-comp-dlg"><div class="kopf"><span></span><button type="button" autofocus>✕ Schliessen</button></div><img alt="" referrerpolicy="no-referrer"></dialog>';
 		$h .= '<script>(function(){var r=document.getElementById("hkl-comp"),s=document.getElementById("hkl-comp-such"),kat="";'
 			. 'function f(){var q=s.value.toLowerCase().trim(),tr=0;r.querySelectorAll("section.kat").forEach(function(sec){var z=0;sec.querySelectorAll(".eintrag").forEach(function(e){var ok=(!q||e.dataset.such.indexOf(q)>=0)&&(!kat||sec.dataset.k===kat);e.hidden=!ok;if(ok)z++;});sec.hidden=!z;tr+=z;});document.getElementById("hkl-comp-leer").hidden=tr>0;}'
+			. 'var d=document.getElementById("hkl-comp-dlg");d.querySelector("button").addEventListener("click",function(){d.close();});d.addEventListener("click",function(e){if(e.target===d)d.close();});'
+			. 'r.querySelectorAll("button.bild").forEach(function(b){b.addEventListener("click",function(){d.querySelector("img").src=b.dataset.bild;d.querySelector("img").alt=b.dataset.titel;d.querySelector(".kopf span").textContent=b.dataset.titel;d.showModal();});});'
 			. 's.addEventListener("input",f);r.querySelectorAll(".chips button").forEach(function(b){b.addEventListener("click",function(){kat=b.dataset.k;r.querySelectorAll(".chips button").forEach(function(x){x.classList.toggle("an",x===b);});f();});});})();</script>';
 		return $h . '</div>';
 	}
