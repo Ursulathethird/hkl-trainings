@@ -2,6 +2,13 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.20: Compendium
+
+- Neue Seite **«📖 Compendium»** im Mitgliederbereich (nur für eingeloggte Mitglieder): rund 60 Begriffe aus der Fechtlehre Johannes Liechtenauers mit kurzer Erklärung, gegliedert in Grundbegriffe, Huten, Meisterhäue, Häue und Schnitte, Stücke und Handarbeit sowie Fechtarten.
+- Suchfeld und Filter nach Kategorie.
+- Vorstandsmitglieder (Trainingsverwaltung, Kassier, Shop) können Begriffe direkt auf der Seite erfassen, bearbeiten und löschen. Neue Kategorien entstehen, sobald man einen neuen Namen einträgt.
+- Die Seite wird beim Update automatisch angelegt und erscheint im Menü.
+
 ## Neu in Version 2.19.1: Keine Willkommensmail für bestehende Mitglieder
 
 - Unter **Benutzer › Mitglieder einladen** ist beim Import das Häkchen **«Bestehende Mitglieder»** standardmässig gesetzt. So importierte Mitglieder erhalten keine Willkommensmail, auch wenn sie ihr Konto später über den Link in der Jahresrechnung aktivieren.
@@ -319,4 +326,4 @@ Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
 - Wird ein Training gelöscht, werden seine Anmeldungen mitgelöscht. Wird ein Benutzer gelöscht, ebenso.
 - Die Daten liegen in der Tabelle `wp_hkl_anmeldungen` (Präfix je nach Installation). Beim Deaktivieren bleibt alles erhalten.
 - Datum und Monatsnamen sind fix auf Deutsch, unabhängig von der Spracheinstellung.
-- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.19.1). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
+- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.20.0). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.

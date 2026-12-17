@@ -19,6 +19,7 @@ final class HKL_Bereich {
 			'zahlungen'  => array( 'Meine Zahlungen', 'zahlungen', '[hkl_zahlungen]', '💳', true ),
 			'bibliothek' => array( 'Bibliothek', 'bibliothek', '[hkl_bibliothek]', '📚', true ),
 			'shop'       => array( 'Shop', 'shop', '[hkl_shop]', '🛍️', true ),
+			'compendium' => array( 'Compendium', 'compendium', '[hkl_compendium]', '📖', true ),
 		);
 	}
 
