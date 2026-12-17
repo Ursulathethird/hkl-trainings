@@ -518,6 +518,7 @@ fetch(<?php echo wp_json_encode( $daten ); ?>,{credentials:'same-origin',cache:'
 			<tr><th><label for="hkl_preis">Preis (CHF)</label></th><td><input type="text" id="hkl_preis" name="hkl_preis" value="<?php echo esc_attr( $preis ); ?>" placeholder="z.B. 85.00 oder «ab 40.–»"></td></tr>
 			<tr><th><label for="hkl_var">Grössen / Varianten</label></th><td><input type="text" class="regular-text" id="hkl_var" name="hkl_varianten" value="<?php echo esc_attr( $var ); ?>" placeholder="z.B. S, M, L, XL"></td></tr>
 			<tr><th><label for="hkl_bestand">Stückzahl an Lager</label></th><td><input type="number" min="0" id="hkl_bestand" name="hkl_bestand" value="<?php echo esc_attr( get_post_meta( $post->ID, '_hkl_bestand', true ) ); ?>" style="width:90px"> <span class="description">leer = nicht zählen. Wird bei jeder bestätigten Reservation automatisch reduziert.</span></td></tr>
+			<tr><th><label for="hkl_bild_url">Bild-Link</label></th><td><input type="url" class="regular-text" id="hkl_bild_url" name="hkl_bild_url" value="<?php echo esc_attr( get_post_meta( $post->ID, '_hkl_bild_url', true ) ); ?>" placeholder="https://…"> <span class="description">Bild beim Hersteller verlinken statt hochladen. Hat Vorrang vor dem Produktbild.</span></td></tr>
 			<tr><th>Verfügbarkeit</th><td>
 				<label><input type="radio" name="hkl_lieferbar" value="ja" <?php checked( $status, 'ja' ); ?>> An Lager</label><br>
 				<label><input type="radio" name="hkl_lieferbar" value="bestellung" <?php checked( $status, 'bestellung' ); ?>> Auf Bestellung (Sammelbestellung)</label><br>
@@ -535,6 +536,17 @@ fetch(<?php echo wp_json_encode( $daten ); ?>,{credentials:'same-origin',cache:'
 		$p = wp_unslash( $_POST ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 		update_post_meta( $post_id, '_hkl_preis', sanitize_text_field( isset( $p['hkl_preis'] ) ? $p['hkl_preis'] : '' ) );
 		update_post_meta( $post_id, '_hkl_varianten', sanitize_text_field( isset( $p['hkl_varianten'] ) ? $p['hkl_varianten'] : '' ) );
+		if ( isset( $p['hkl_bild_url'] ) ) {
+			$bu = trim( (string) $p['hkl_bild_url'] );
+			if ( '' === $bu ) {
+				delete_post_meta( $post_id, '_hkl_bild_url' );
+			} elseif ( $bu !== get_post_meta( $post_id, '_hkl_bild_url', true ) ) {
+				$bu = HKL_Shop_Verwaltung::bild_aufloesen( $bu );
+				if ( $bu ) {
+					update_post_meta( $post_id, '_hkl_bild_url', $bu );
+				}
+			}
+		}
 		$l = isset( $p['hkl_lieferbar'] ) && in_array( $p['hkl_lieferbar'], array( 'ja', 'bestellung', 'nein' ), true ) ? $p['hkl_lieferbar'] : 'ja';
 		update_post_meta( $post_id, '_hkl_lieferbar', $l );
 		$b = isset( $p['hkl_bestand'] ) ? trim( (string) $p['hkl_bestand'] ) : '';
@@ -751,6 +763,9 @@ fetch(<?php echo wp_json_encode( $daten ); ?>,{credentials:'same-origin',cache:'
 			update_option( self::OPT_MAIL, $mail );
 		}
 		update_option( self::OPT_SHOP, sanitize_textarea_field( wp_unslash( isset( $_POST['hinweis'] ) ? $_POST['hinweis'] : '' ) ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		if ( ! empty( $_POST['frontend'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			self::shop_zurueck( 'sv_hinw' );
+		}
 		wp_safe_redirect( admin_url( 'edit.php?post_type=' . self::PRODUKT . '&page=hkl-shop-hinweis' ) );
 		exit;
 	}
@@ -903,10 +918,11 @@ fetch(<?php echo wp_json_encode( $daten ); ?>,{credentials:'same-origin',cache:'
 			'res_erhalten'   => array( 'Danke! Du hast den Erhalt bestätigt.', true ),
 			'res_fehlt'      => array( 'Diese Anfrage wurde bereits bearbeitet.', false ),
 		);
+		$meld    += HKL_Shop_Verwaltung::meldungen();
 		$html  = self::basis_css() . '<style>.hkl-shop .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}.hkl-shop .hkl-karte{padding:0;overflow:hidden;display:flex;flex-direction:column}.hkl-shop .bild{aspect-ratio:4/3;background:#f2f2f2;display:flex;align-items:center;justify-content:center;font-size:2.5em}.hkl-shop .bild img{width:100%;height:100%;object-fit:cover;display:block}.hkl-shop .inh{padding:12px 14px;display:flex;flex-direction:column;gap:5px;flex:1}.hkl-shop .titel{font-weight:700;font-size:1.05em}.hkl-shop .preis{font-weight:700;font-size:1.1em;margin-top:auto;padding-top:6px}.hkl-shop .lief{font-size:.8em;display:inline-block;border-radius:10px;padding:1px 8px;background:#eef6ee;color:#2e7d32!important;align-self:flex-start}.hkl-shop .lief.bestellung{background:#fff4e0;color:#a15c00!important}.hkl-shop .lief.nein,.hkl-shop .lief.leer{background:#eee;color:#666!important}.hkl-shop .besch{font-size:.88em;color:#555!important}.hkl-shop .besch>:last-child{margin-bottom:0}.hkl-shop .hinweis{background:#f6f8fa;color:#1f1f1f;border-radius:8px;padding:12px 14px;margin-bottom:16px}'
 			. '.hkl-shop form{margin:0}.hkl-shop .res{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}.hkl-shop input,.hkl-shop select,.hkl-shop textarea{background:#fff!important;color:#1f1f1f!important;border:1px solid #bbb!important;border-radius:6px;padding:5px 7px;font-size:.9em;max-width:100%}.hkl-shop textarea{width:100%;min-height:44px;box-sizing:border-box}.hkl-shop .hkl-karte *{box-sizing:border-box}.hkl-shop button{background:#1f1f1f!important;color:#fff!important;border:0!important;border-radius:6px;padding:6px 12px;cursor:pointer;font-size:.88em}.hkl-shop button.hell{background:#e8e8e8!important;color:#1f1f1f!important}.hkl-shop button.gruen{background:#2e7d32!important}'
 			. '.hkl-shop table{width:100%;border-collapse:collapse;margin:6px 0}.hkl-shop td,.hkl-shop th{text-align:left;padding:7px 6px;border-bottom:1px solid #eee;font-size:.9em;vertical-align:top}.hkl-shop .msg{background:#eef6ee;border:1px solid #b9dcb9;border-radius:6px;padding:8px 12px;margin-bottom:12px}.hkl-shop .msg.f{background:#fdecea;border-color:#f5c2c0}.hkl-shop .box{background:#fff;color:#1f1f1f!important;border:2px solid #d98200;border-radius:10px;padding:12px 14px;margin-bottom:18px}.hkl-shop .vs{font-size:.8em;border-top:1px dashed #ddd;padding-top:6px;margin-top:6px}</style>';
-		$html .= '<div class="hkl-inh hkl-shop" id="hkl-shop">' . self::vs_leiste( self::PRODUKT );
+		$html .= '<div class="hkl-inh hkl-shop" id="hkl-shop">' . ( HKL_Shop_Verwaltung::leiste( $produkte ) ?: self::vs_leiste( self::PRODUKT ) );
 		if ( isset( $meld[ $msg ] ) ) {
 			$html .= '<div class="msg' . ( $meld[ $msg ][1] ? '' : ' f' ) . '">' . esc_html( $meld[ $msg ][0] ) . '</div>';
 		}
@@ -973,10 +989,10 @@ fetch(<?php echo wp_json_encode( $daten ); ?>,{credentials:'same-origin',cache:'
 				$l     = $l ? $l : 'ja';
 				$best  = self::bestand( $p->ID );
 				$var   = array_filter( array_map( 'trim', explode( ',', (string) get_post_meta( $p->ID, '_hkl_varianten', true ) ) ) );
-				$bild  = get_the_post_thumbnail( $p->ID, 'medium_large', array( 'loading' => 'lazy', 'class' => 'skip-lazy no-lazy', 'data-no-lazy' => '1', 'data-skip-lazy' => '1', 'alt' => esc_attr( get_the_title( $p ) ) ) );
+				$bild  = HKL_Shop_Verwaltung::bild( $p );
 				$leer  = 'ja' === $l && null !== $best && $best <= 0;
-				$html .= '<div class="hkl-karte">' . ( $bild ? '<div class="bild">' . $bild . '</div>' : '' ) . '<div class="inh">';
-				$html .= '<div class="titel">' . esc_html( get_the_title( $p ) ) . self::bearbeiten_link( $p->ID ) . '</div>';
+				$html .= '<div class="hkl-karte" id="hkl-p' . (int) $p->ID . '">' . ( $bild ? '<div class="bild">' . $bild . '</div>' : '' ) . '<div class="inh">';
+				$html .= '<div class="titel">' . esc_html( get_the_title( $p ) ) . '</div>';
 				$status = $leer ? 'Ausverkauft' : self::lieferbar_text( $p->ID ) . ( 'ja' === $l && null !== $best ? ': ' . (int) $best . ' Stück' : '' );
 				$html .= '<span class="lief ' . esc_attr( $leer ? 'leer' : $l ) . '">' . esc_html( $status ) . '</span>';
 				if ( trim( $p->post_content ) ) {
@@ -1000,7 +1016,8 @@ fetch(<?php echo wp_json_encode( $daten ); ?>,{credentials:'same-origin',cache:'
 					$inh  .= '</div><textarea name="nachricht" placeholder="Nachricht (optional)"></textarea><div class="res"><button>' . ( 'bestellung' === $l ? 'Bestellung anfragen' : 'Reservieren' ) . '</button></div>';
 					$html .= self::form( 'hkl_reservieren', 'hkl_reservieren_' . $p->ID, $inh );
 				}
-				if ( self::darf_shop() ) {
+				$html .= HKL_Shop_Verwaltung::karte( $p );
+				if ( false ) {
 					$html .= '<div class="vs">' . self::form( 'hkl_bestand', 'hkl_bestand_' . $p->ID, '<input type="hidden" name="produkt_id" value="' . (int) $p->ID . '"><div class="res">Lager (Vorstand): <input type="number" name="bestand" min="0" style="width:64px" value="' . esc_attr( null === $best ? '' : $best ) . '" placeholder="–"><button class="hell">Speichern</button></div>' ) . '</div>';
 				}
 				$html .= '</div></div>';

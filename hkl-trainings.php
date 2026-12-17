@@ -2,7 +2,7 @@
 /**
  * Plugin Name: HKL Trainings
  * Description: Öffentlicher Trainingskalender mit Anmeldung für Mitglieder und Anzeige des Ausrüstungsstatus (Historische Kampfkunst Luzern).
- * Version:     2.17.0
+ * Version:     2.18.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author:      Historische Kampfkunst Luzern
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class HKL_Trainings {
 
-	const VERSION   = '2.17.0';
+	const VERSION   = '2.18.0';
 	const CPT       = 'hkl_training';
 	const CAP       = 'hkl_anmelden';
 	const ROLE      = 'hkl_mitglied';
@@ -1820,6 +1820,7 @@ require_once __DIR__ . '/jahresrechnung.php';
 require_once __DIR__ . '/titel-vorschlag.php';
 require_once __DIR__ . '/abgleich.php';
 require_once __DIR__ . '/willkommen.php';
+require_once __DIR__ . '/shop-verwaltung.php';
 defined( 'HKL_TRAININGS_FILE' ) || define( 'HKL_TRAININGS_FILE', __FILE__ );
 
 register_activation_hook( __FILE__, array( 'HKL_Trainings', 'activate' ) );
@@ -1842,5 +1843,6 @@ HKL_Jahresrechnung::init();
 HKL_Titel_Vorschlag::init();
 HKL_Abgleich::init();
 HKL_Willkommen::init();
+HKL_Shop_Verwaltung::init();
 // Keine öffentliche Registrierung: Konten entstehen nur über die Einladungslinks.
 add_filter( 'option_users_can_register', '__return_zero' );

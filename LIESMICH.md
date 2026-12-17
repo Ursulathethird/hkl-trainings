@@ -2,6 +2,13 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.18: Shop direkt auf der Website verwalten
+
+- Im Shop (Vorstand) gibt es oben drei Knöpfe: **➕ Artikel erfassen**, **💲 Preise & Lager** und **📝 Hinweistext & Mail**. Alles öffnet sich direkt auf der Shop-Seite, das WordPress-Dashboard braucht es nicht mehr.
+- Jede Artikelkarte hat unten **✏️ Artikel bearbeiten**: Name, Preis, Grössen, Lager, Verfügbarkeit, Beschreibung, Bild, Reihenfolge und Löschen (Papierkorb).
+- **💲 Preise & Lager** zeigt alle Artikel in einer Liste, alle Preise und Stückzahlen lassen sich auf einmal speichern. Preise wie «15» oder «17,5» werden automatisch zu 15.00 bzw. 17.50.
+- **Bild-Link:** Statt ein Foto hochzuladen, kann man die Bildadresse oder einfach den Link zur Produktseite des Herstellers einfügen. Das Plugin sucht dort das Produktbild. Das Bild bleibt beim Hersteller und wird nur angezeigt. Ändert der Hersteller seine Seite, kann das Bild verschwinden, dann einfach einen neuen Link eintragen oder ein Foto hochladen.
+
 ## Neu in Version 2.17: Willkommensmail und WhatsApp-Gruppe
 
 - Neuer Reiter **«✉️ Willkommensmail»** unter Mitglieder & Beiträge (auch im Backend unter Einstellungen › Willkommensmail): Betreff und Text bearbeiten, Vorschau mit dem eigenen Namen, Testmail an sich selbst.
@@ -298,4 +305,4 @@ Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
 - Wird ein Training gelöscht, werden seine Anmeldungen mitgelöscht. Wird ein Benutzer gelöscht, ebenso.
 - Die Daten liegen in der Tabelle `wp_hkl_anmeldungen` (Präfix je nach Installation). Beim Deaktivieren bleibt alles erhalten.
 - Datum und Monatsnamen sind fix auf Deutsch, unabhängig von der Spracheinstellung.
-- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.17.0). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
+- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.18.0). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
