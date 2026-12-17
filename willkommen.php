@@ -19,6 +19,8 @@ class HKL_Willkommen {
 	const OPT_BETREFF = 'hkl_willkommen_betreff';
 	const OPT_TEXT   = 'hkl_willkommen_text';
 	const META_GES   = 'hkl_willkommen_gesendet';
+	const META_BEST  = 'hkl_bestehend';
+	const OPT_AB     = 'hkl_willkommen_ab';
 
 	const BETREFF = 'Willkommen bei der Historischen Kampfkunst Luzern';
 	const TEXT    = "Hallo {vorname}\n\nHerzlich willkommen bei der Historischen Kampfkunst Luzern! Schön, dass du dabei bist.\n\nDein Mitgliederkonto ist aktiv. Du loggst dich mit deiner E-Mail-Adresse {email} ein:\n{login}\n\nSo geht es weiter:\n- Trainings anschauen und anmelden: {kalender}\n- Deine Standardausrüstung und dein Passwort findest du unter «Mein Konto»: {konto}\n\nTritt auch unserer WhatsApp-Gruppe bei. Dort informieren wir kurzfristig über Trainings und Vereinsanlässe:\n{whatsapp}\n\nBei Fragen melde dich jederzeit beim Vorstand.\n\nWir freuen uns auf dich im Training!\nHistorische Kampfkunst Luzern";
@@ -28,6 +30,20 @@ class HKL_Willkommen {
 		add_action( 'admin_post_hkl_wk_speichern', array( __CLASS__, 'handle_speichern' ) );
 		add_action( 'admin_post_hkl_wk_test', array( __CLASS__, 'handle_test' ) );
 		add_action( 'admin_menu', array( __CLASS__, 'menue' ) );
+		// Stichtag: Konten, die vor Einführung der Willkommensmail angelegt wurden, gelten als bestehende Mitglieder.
+		if ( false === get_option( self::OPT_AB, false ) ) {
+			add_option( self::OPT_AB, current_time( 'mysql', true ), '', false );
+		}
+	}
+
+	/** Bestehendes Mitglied (importiert oder schon vor der Willkommensmail vorhanden): bekommt keine Willkommensmail. */
+	public static function bestehend( $user_id ) {
+		if ( get_user_meta( $user_id, self::META_BEST, true ) ) {
+			return true;
+		}
+		$u  = get_userdata( $user_id );
+		$ab = (string) get_option( self::OPT_AB, '' );
+		return $u && $ab && $u->user_registered && $u->user_registered < $ab;
 	}
 
 	public static function link() {
@@ -85,7 +101,7 @@ class HKL_Willkommen {
 	/** Automatisch nach Beitritt bzw. Kontoaktivierung. Jede Person erhält die Mail nur einmal. */
 	public static function senden( $user_id ) {
 		$u = get_userdata( $user_id );
-		if ( ! $u || ! self::aktiv() || get_user_meta( $user_id, self::META_GES, true ) ) {
+		if ( ! $u || ! self::aktiv() || get_user_meta( $user_id, self::META_GES, true ) || self::bestehend( $user_id ) ) {
 			return;
 		}
 		if ( wp_mail( $u->user_email, self::fuellen( self::betreff(), $u ), self::fuellen( self::text(), $u ) ) ) {
@@ -171,7 +187,7 @@ class HKL_Willkommen {
 .hkl-wk .knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 </style>';
 		$h .= '<h3>✉️ Willkommensmail für neue Mitglieder</h3>';
-		$h .= '<p class="hinweis">Geht automatisch an jedes neue Mitglied, sobald sein Konto aktiv ist (Beitrittsformular oder Einladungslink). Jede Person erhält sie nur einmal.</p>';
+		$h .= '<p class="hinweis">Geht automatisch an jedes <strong>neue</strong> Mitglied, sobald sein Konto aktiv ist (Beitrittsformular oder Einladungslink). Jede Person erhält sie nur einmal. <strong>Bestehende Mitglieder</strong>, die du unter «Mitglieder einladen» importierst, und alle Konten, die es schon vor dieser Funktion gab, erhalten sie nicht, auch wenn sie ihr Konto später über den Link in der Jahresrechnung aktivieren.</p>';
 		$h .= '<div class="raster"><div>' . self::form( 'speichern' );
 		$h .= '<label class="b" for="hkl-wk-link">Link zur WhatsApp-Gruppe</label><input type="url" id="hkl-wk-link" name="link" value="' . esc_attr( $link ) . '" placeholder="https://chat.whatsapp.com/…">';
 		$h .= '<p class="hinweis">Erscheint nur eingeloggten Mitgliedern: im Menü des Mitgliederbereichs und unter «Mein Konto». Leer lassen, um ihn überall auszublenden.</p>';

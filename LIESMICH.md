@@ -2,6 +2,13 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.19.1: Keine Willkommensmail für bestehende Mitglieder
+
+- Unter **Benutzer › Mitglieder einladen** ist beim Import das Häkchen **«Bestehende Mitglieder»** standardmässig gesetzt. So importierte Mitglieder erhalten keine Willkommensmail, auch wenn sie ihr Konto später über den Link in der Jahresrechnung aktivieren.
+- Alle Konten, die schon vor der Willkommensmail existierten, erhalten sie ebenfalls nie.
+- Die Willkommensmail geht nur an wirklich neue Mitglieder (Beitrittsformular oder Import ohne Häkchen).
+- Der Import selbst verschickt weiterhin keine E-Mails. Die Jahresrechnung löst du wie bisher selbst aus.
+
 ## Neu in Version 2.19: Ausverkaufte Artikel werden archiviert
 
 - Fällt die Stückzahl eines Artikels auf 0 (z. B. durch eine bestätigte Reservation), sehen die Mitglieder ihn nicht mehr.
@@ -298,7 +305,8 @@ Vorstandsmitglieder: unter **Benutzer** die Rolle auf «Vorstand» setzen. Wer V
 
 1. **Benutzer › Mitglieder einladen › Einstellungen**: als «Seite nach der Aktivierung» die Adresse der Kalenderseite eintragen. Gültigkeit der Links: Standard 90 Tage.
 2. Aus der Tabelle «Finanzen» die Spalten **Vorname, Nachname, E-Mail** kopieren und ins Feld einfügen (Kopfzeile erlaubt, Trennzeichen Semikolon, Tab oder Komma).
-3. **«Importieren und Links herunterladen»**: Die Konten werden angelegt (Login = E-Mail-Adresse), es geht **keine E-Mail** raus. Der Browser lädt eine CSV mit dem persönlichen Link pro Mitglied herunter.
+3. Für bestehende Mitglieder das Häkchen **«Bestehende Mitglieder»** gesetzt lassen (Standard), dann erhalten sie keine Willkommensmail.
+4. **«Importieren und Links herunterladen»**: Die Konten werden angelegt (Login = E-Mail-Adresse), es geht **keine E-Mail** raus. Der Browser lädt eine CSV mit dem persönlichen Link pro Mitglied herunter.
 4. Den Link in die Beitragsmail des jeweiligen Mitglieds einsetzen. **Jeder Link ist persönlich** und darf nicht in eine Sammelmail oder in den WhatsApp-Chat.
 5. Das Mitglied klickt den Link, wählt Passwort und Ausrüstung und ist sofort eingeloggt (bleibt ein Jahr lang angemeldet).
 6. Unter **Benutzer › Mitglieder einladen** siehst du, wer schon aktiviert hat. Für eine Erinnerung «Neue Links für alle nicht aktivierten Mitglieder herunterladen» (die alten Links werden dabei ungültig).
@@ -311,4 +319,4 @@ Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
 - Wird ein Training gelöscht, werden seine Anmeldungen mitgelöscht. Wird ein Benutzer gelöscht, ebenso.
 - Die Daten liegen in der Tabelle `wp_hkl_anmeldungen` (Präfix je nach Installation). Beim Deaktivieren bleibt alles erhalten.
 - Datum und Monatsnamen sind fix auf Deutsch, unabhängig von der Spracheinstellung.
-- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.19.0). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.
+- Getestet mit WordPress 6.5 und PHP 8.3 (Version 2.19.1). Ein Update ist einfach: ZIP erneut hochladen und «Vorhandenes ersetzen» wählen, alle Daten bleiben erhalten. Benötigt mindestens WordPress 6.0 und PHP 7.4.

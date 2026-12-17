@@ -182,6 +182,7 @@ final class HKL_Einladungen {
 				<input type="hidden" name="action" value="hkl_import">
 				<?php wp_nonce_field( 'hkl_import' ); ?>
 				<textarea name="csv" rows="10" class="large-text code" placeholder="Vorname;Nachname;E-Mail&#10;Anna;Muster;anna@example.ch"></textarea>
+				<p><label><input type="checkbox" name="bestehend" value="1" checked> <strong>Bestehende Mitglieder:</strong> keine Willkommensmail, wenn sie ihr Konto aktivieren (sie erhalten den Link mit der Jahresrechnung)</label><br><span class="description">Häkchen nur entfernen, wenn du ganz neue Mitglieder importierst.</span></p>
 				<?php submit_button( 'Importieren und Links herunterladen' ); ?>
 			</form>
 
@@ -261,6 +262,7 @@ final class HKL_Einladungen {
 		check_admin_referer( 'hkl_import' );
 		$daten = self::parse_csv( wp_unslash( isset( $_POST['csv'] ) ? $_POST['csv'] : '' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 		$rows  = array();
+		$best  = ! empty( $_POST['bestehend'] ); // phpcs:ignore WordPress.Security.NonceVerification
 		foreach ( $daten as $d ) {
 			if ( ! is_email( $d['email'] ) || sanitize_email( $d['email'] ) !== $d['email'] ) {
 				$rows[] = array( $d['vorname'], $d['nachname'], $d['email'], 'FEHLER: ungültige E-Mail', '', '' );
@@ -274,6 +276,9 @@ final class HKL_Einladungen {
 				}
 				if ( ! in_array( HKL_Trainings::ROLE, (array) $user->roles, true ) ) {
 					$user->add_role( HKL_Trainings::ROLE );
+				}
+				if ( $best ) {
+					update_user_meta( $user->ID, 'hkl_bestehend', '1' );
 				}
 				$status = get_user_meta( $user->ID, self::META_AKT, true ) ? 'bestehend, bereits aktiviert' : 'bestehend';
 				$rows[] = self::zeile( $user, $d['vorname'], $d['nachname'], $status );
@@ -294,6 +299,9 @@ final class HKL_Einladungen {
 			if ( is_wp_error( $id ) ) {
 				$rows[] = array( $d['vorname'], $d['nachname'], $d['email'], 'FEHLER: ' . $id->get_error_message(), '', '' );
 				continue;
+			}
+			if ( $best ) {
+				update_user_meta( $id, 'hkl_bestehend', '1' );
 			}
 			$rows[] = self::zeile( get_userdata( $id ), $d['vorname'], $d['nachname'], 'neu angelegt' );
 		}
