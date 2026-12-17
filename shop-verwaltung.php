@@ -22,6 +22,14 @@ class HKL_Shop_Verwaltung {
 		return HKL_Inhalte::darf_shop() && current_user_can( 'edit_hkl_produkts' );
 	}
 
+	/** Ausverkauft = An Lager mit gezählter Stückzahl 0. Solche Artikel sehen nur Vorstandsmitglieder (im Archiv). */
+	public static function archiviert( $p ) {
+		$id = is_object( $p ) ? $p->ID : (int) $p;
+		$l  = get_post_meta( $id, '_hkl_lieferbar', true );
+		$b  = HKL_Inhalte::bestand( $id );
+		return ( ! $l || 'ja' === $l ) && null !== $b && $b <= 0;
+	}
+
 	public static function meldungen() {
 		return array(
 			'sv_neu'    => array( 'Artikel erfasst und im Shop sichtbar.', true ),
@@ -164,7 +172,7 @@ class HKL_Shop_Verwaltung {
 		foreach ( $produkte as $p ) {
 			$l  = get_post_meta( $p->ID, '_hkl_lieferbar', true );
 			$l  = $l ? $l : 'ja';
-			$h .= '<tr><td>' . esc_html( get_the_title( $p ) ) . '</td><td class="n"><input name="preis[' . (int) $p->ID . ']" inputmode="decimal" value="' . esc_attr( get_post_meta( $p->ID, '_hkl_preis', true ) ) . '"></td>'
+			$h .= '<tr><td>' . esc_html( get_the_title( $p ) ) . ( self::archiviert( $p ) ? ' <small>(📦 archiviert)</small>' : '' ) . '</td><td class="n"><input name="preis[' . (int) $p->ID . ']" inputmode="decimal" value="' . esc_attr( get_post_meta( $p->ID, '_hkl_preis', true ) ) . '"></td>'
 				. '<td class="l"><input name="bestand[' . (int) $p->ID . ']" type="number" min="0" value="' . esc_attr( get_post_meta( $p->ID, '_hkl_bestand', true ) ) . '" placeholder="–"></td><td class="mob-weg"><select name="lieferbar[' . (int) $p->ID . ']">';
 			foreach ( array( 'ja' => 'An Lager', 'bestellung' => 'Auf Bestellung', 'nein' => 'Nicht erhältlich' ) as $k => $t ) {
 				$h .= '<option value="' . $k . '"' . selected( $l, $k, false ) . '>' . $t . '</option>';

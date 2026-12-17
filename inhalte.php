@@ -980,6 +980,9 @@ fetch(<?php echo wp_json_encode( $daten ); ?>,{credentials:'same-origin',cache:'
 		if ( $hinweis ) {
 			$html .= '<div class="hinweis">' . esc_html( $hinweis ) . '</div>';
 		}
+		// Ausverkaufte Artikel (Lager 0) sind archiviert: für Mitglieder unsichtbar, der Vorstand sieht sie unten im Archiv.
+		$archiv   = array_values( array_filter( $produkte, array( 'HKL_Shop_Verwaltung', 'archiviert' ) ) );
+		$produkte = array_values( array_filter( $produkte, function ( $p ) { return ! HKL_Shop_Verwaltung::archiviert( $p ); } ) );
 		if ( ! $produkte ) {
 			$html .= '<p>Zurzeit sind keine Produkte eingetragen.</p>';
 		} else {
@@ -1023,6 +1026,21 @@ fetch(<?php echo wp_json_encode( $daten ); ?>,{credentials:'same-origin',cache:'
 				$html .= '</div></div>';
 			}
 			$html .= '</div>';
+		}
+
+		if ( $archiv && self::darf_shop() ) {
+			$html .= '<details class="hkl-archiv" id="hkl-archiv" style="margin-top:22px;background:#f6f6f6;border:1px solid #ddd;border-radius:10px;padding:10px 14px"' . ( isset( $_GET['hkl_archiv'] ) ? ' open' : '' ) . '><summary style="cursor:pointer;font-weight:700">📦 Archiv: ausverkaufte Artikel (' . count( $archiv ) . ') <small style="font-weight:400">nur für den Vorstand sichtbar</small></summary>'; // phpcs:ignore WordPress.Security.NonceVerification
+			$html .= '<style>.hkl-shop .hkl-archiv .hkl-karte{flex-direction:row!important;align-items:center;text-align:left}.hkl-shop .hkl-archiv summary{text-align:left}</style>';
+			$html .= '<p style="font-size:.88em;margin:8px 0">Fällt die Stückzahl auf 0, verschwindet der Artikel für die Mitglieder und landet hier. Neue Stückzahl eintragen, und er ist sofort wieder im Shop.</p>';
+			foreach ( $archiv as $p ) {
+				$bild  = HKL_Shop_Verwaltung::bild( $p );
+				$html .= '<div class="hkl-karte" id="hkl-p' . (int) $p->ID . '" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 12px;margin:8px 0">';
+				$html .= '<div style="width:72px;height:54px;flex:none;border-radius:6px;overflow:hidden;background:#eee">' . ( $bild ? str_replace( '<img ', '<img style="width:100%;height:100%;object-fit:cover" ', $bild ) : '' ) . '</div>';
+				$html .= '<div style="flex:1;min-width:160px"><strong>' . esc_html( get_the_title( $p ) ) . '</strong><br><small>' . esc_html( self::preis( $p->ID ) ) . '</small></div>';
+				$html .= self::form( 'hkl_bestand', 'hkl_bestand_' . $p->ID, '<input type="hidden" name="produkt_id" value="' . (int) $p->ID . '"><div class="res">Neue Stückzahl <input type="number" name="bestand" min="1" value="1" style="width:64px" required> <button class="gruen">↩ Wieder in den Shop</button></div>' );
+				$html .= '<div style="flex-basis:100%">' . HKL_Shop_Verwaltung::karte( $p ) . '</div></div>';
+			}
+			$html .= '</details>';
 		}
 
 		// Eigene Anfragen des Mitglieds.
