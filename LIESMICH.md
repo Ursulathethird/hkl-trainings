@@ -307,9 +307,9 @@ Vorstandsmitglieder: unter **Benutzer** die Rolle auf «Vorstand» setzen. Wer V
 2. Aus der Tabelle «Finanzen» die Spalten **Vorname, Nachname, E-Mail** kopieren und ins Feld einfügen (Kopfzeile erlaubt, Trennzeichen Semikolon, Tab oder Komma).
 3. Für bestehende Mitglieder das Häkchen **«Bestehende Mitglieder»** gesetzt lassen (Standard), dann erhalten sie keine Willkommensmail.
 4. **«Importieren und Links herunterladen»**: Die Konten werden angelegt (Login = E-Mail-Adresse), es geht **keine E-Mail** raus. Der Browser lädt eine CSV mit dem persönlichen Link pro Mitglied herunter.
-4. Den Link in die Beitragsmail des jeweiligen Mitglieds einsetzen. **Jeder Link ist persönlich** und darf nicht in eine Sammelmail oder in den WhatsApp-Chat.
-5. Das Mitglied klickt den Link, wählt Passwort und Ausrüstung und ist sofort eingeloggt (bleibt ein Jahr lang angemeldet).
-6. Unter **Benutzer › Mitglieder einladen** siehst du, wer schon aktiviert hat. Für eine Erinnerung «Neue Links für alle nicht aktivierten Mitglieder herunterladen» (die alten Links werden dabei ungültig).
+5. Den Link in die Beitragsmail des jeweiligen Mitglieds einsetzen. **Jeder Link ist persönlich** und darf nicht in eine Sammelmail oder in den WhatsApp-Chat.
+6. Das Mitglied klickt den Link, wählt Passwort und Ausrüstung und ist sofort eingeloggt (bleibt ein Jahr lang angemeldet).
+7. Unter **Benutzer › Mitglieder einladen** siehst du, wer schon aktiviert hat. Für eine Erinnerung «Neue Links für alle nicht aktivierten Mitglieder herunterladen» (die alten Links werden dabei ungültig).
 
 Wer sein Passwort vergisst, nutzt «Passwort vergessen?» auf der Login-Seite.
 
