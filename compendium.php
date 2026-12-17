@@ -23,7 +23,7 @@ class HKL_Compendium {
 	}
 
 	public static function kategorien() {
-		return array( 'Grundbegriffe', 'Huten', 'Meisterhäue', 'Häue und Schnitte', 'Stücke und Handarbeit', 'Fechtarten' );
+		return array( 'Grundbegriffe', 'Huten', 'Meisterhäue', 'Häue und Schnitte', 'Stücke und Handarbeit', 'Fechtarten', 'Moderne Begriffe' );
 	}
 
 	/** Grundbestand. Eigene Formulierungen, kurz und fürs Training gedacht. */
@@ -102,9 +102,57 @@ class HKL_Compendium {
 		return $out;
 	}
 
+	/** Moderne HEMA-Trainingssprache (Version 2.22). */
+	public static function moderne() {
+		$k = 'Moderne Begriffe';
+		$l = array(
+			array( 'Inside (Innenseite)', 'Die Seite der gegnerischen Klinge, die zu seiner Körpermitte zeigt. Wer innen bindet, ist mit der Klinge zwischen dem Schwert und dem Körper des Gegners.' ),
+			array( 'Outside (Aussenseite)', 'Die Seite der gegnerischen Klinge, die von seinem Körper weg zeigt. Wer aussen bindet, hat das Schwert des Gegners zwischen sich und dessen Körper.' ),
+			array( 'Shallow Target', 'Nahes Ziel, das man schon aus grösserer Distanz erreicht: Hände, Unterarme, vorderes Knie. Wenig Risiko, weil man kaum in die Distanz des Gegners eindringen muss.' ),
+			array( 'Deep Target', 'Entferntes Ziel wie Kopf oder Rumpf. Man muss tiefer in die Distanz gehen und ist dabei selbst leichter zu treffen.' ),
+			array( 'Line (Linie)', 'Bereich, über den ein Angriff kommt oder in den man deckt: oben und unten, innen und aussen. Ähnlich wie die vier Blössen.' ),
+			array( 'Centerline (Mittellinie)', 'Gedachte Linie zwischen den Körpermitten der beiden Fechter. Wer sie mit Klinge oder Ort kontrolliert, ist gedeckt und bedroht zugleich.' ),
+			array( 'Measure (Mensur)', 'Die Distanz zwischen den Fechtern: ausserhalb der Mensur (nicht erreichbar), weite Mensur (nur mit Schritt erreichbar), enge Mensur (ohne Schritt erreichbar).' ),
+			array( 'Tempo', 'Die Zeit, die eine Aktion braucht, z. B. ein Hau oder ein Schritt. Wer im Tempo des Gegners handelt, trifft ihn, während er noch mit seiner Aktion beschäftigt ist.' ),
+			array( 'Single Time / Double Time', 'Single Time: Abwehr und Treffer in einer einzigen Bewegung (z. B. Zornhau gegen einen Oberhau). Double Time: zuerst abwehren, dann treffen.' ),
+			array( 'Cover (Deckung)', 'Die eigene Klinge oder Stellung so halten, dass der Gegner keine direkte Linie zum Treffer hat, besonders beim Angreifen und Zurückgehen.' ),
+			array( 'Feint (Finte)', 'Ein angedeuteter Angriff, der den Gegner zu einer Reaktion verleiten soll, um dann eine andere Blösse zu treffen.' ),
+			array( 'Recovery', 'Nach einem Angriff wieder in eine sichere Stellung und Distanz zurückkehren, ohne getroffen zu werden. Entspricht dem Abzug.' ),
+			array( 'Afterblow (Nachschlag)', 'Ein Treffer des Gegners unmittelbar nach dem eigenen Treffer. In vielen Turnieren zählt er und mindert oder annulliert den eigenen Punkt.' ),
+			array( 'Double (Doppeltreffer)', 'Beide Fechter treffen gleichzeitig. Gilt im Training als Fehler auf beiden Seiten und wird in Turnieren oft bestraft.' ),
+			array( 'Clean Hit', 'Ein Treffer ohne Gegentreffer und ohne Afterblow.' ),
+			array( 'Exchange (Gang)', 'Eine einzelne Begegnung im Freifechten vom Zufechten bis zum Treffer oder zum Abzug.' ),
+			array( 'Sparring (Freifechten)', 'Freies Fechten mit Schutzausrüstung, bei dem beide frei angreifen und verteidigen.' ),
+			array( 'Drill', 'Eine festgelegte Übung, bei der eine Technik mit Partner wiederholt wird, oft mit steigendem Tempo oder Widerstand.' ),
+			array( 'Fechtschritt', 'Schritt ohne Kreuzen der Füsse: zuerst bewegt sich der vordere Fuss, der hintere zieht nach (rückwärts umgekehrt). Die Stellung bleibt gleich, man bleibt stabil und gedeckt.' ),
+			array( 'Kreuzschritt', 'Schritt, bei dem ein Fuss am anderen vorbei kreuzt, um schnell Raum zu gewinnen oder seitlich auszuweichen. Kurz weniger stabil, darum gut getimt einsetzen.' ),
+			array( 'Passing Step (Passierschritt)', 'Der hintere Fuss tritt am vorderen vorbei nach vorn, sodass die Seite wechselt. Der typische Schritt zu vielen Häuen bei Liechtenauer.' ),
+			array( 'Gathering Step (Nachstellschritt)', 'Der hintere Fuss wird an den vorderen herangezogen, ohne die Seite zu wechseln, oft als Vorbereitung für einen weiten Schritt.' ),
+		);
+		$out = array();
+		foreach ( $l as $i => $e ) {
+			$out[] = array( 'id' => 'm' . ( $i + 1 ), 'b' => $e[0], 'k' => $k, 'e' => $e[1] );
+		}
+		return $out;
+	}
+
 	public static function eintraege() {
 		$e = get_option( self::OPT, null );
-		return is_array( $e ) ? $e : self::standard();
+		if ( ! is_array( $e ) ) {
+			return array_merge( self::standard(), self::moderne() );
+		}
+		// Gespeicherte Liste einmalig um die modernen Begriffe ergänzen (ohne Bestehendes zu ändern).
+		if ( ! get_option( 'hkl_compendium_modern' ) ) {
+			$ids = wp_list_pluck( $e, 'id' );
+			foreach ( self::moderne() as $m ) {
+				if ( ! in_array( $m['id'], $ids, true ) ) {
+					$e[] = $m;
+				}
+			}
+			update_option( self::OPT, $e, false );
+			update_option( 'hkl_compendium_modern', '1', false );
+		}
+		return $e;
 	}
 
 	/* ------------------------------------------------------------------ *
@@ -252,7 +300,7 @@ class HKL_Compendium {
 		if ( isset( $meld[ $msg ] ) ) {
 			$h .= '<div class="msg' . ( $meld[ $msg ][1] ? '' : ' f' ) . '">' . esc_html( $meld[ $msg ][0] ) . '</div>';
 		}
-		$h .= '<div class="einl">Die wichtigsten Begriffe aus der Fechtlehre von <strong>Johannes Liechtenauer</strong> (14. Jahrhundert), wie sie in den Merkversen und ihren Glossen überliefert sind. Kurz erklärt, als Nachschlagewerk fürs Training.</div>';
+		$h .= '<div class="einl">Die wichtigsten Begriffe aus der Fechtlehre von <strong>Johannes Liechtenauer</strong> (14. Jahrhundert), wie sie in den Merkversen und ihren Glossen überliefert sind, dazu gängige moderne Begriffe aus dem HEMA-Training. Kurz erklärt, als Nachschlagewerk fürs Training.</div>';
 		if ( $darf ) {
 			$h .= '<details class="vs"><summary>➕ Neuen Begriff erfassen (Vorstand)</summary>' . self::formular() . '</details>';
 			$h .= '<datalist id="hkl-comp-kat">';
