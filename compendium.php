@@ -23,7 +23,7 @@ class HKL_Compendium {
 	}
 
 	public static function kategorien() {
-		return array( 'Grundbegriffe', 'Huten', 'Meisterhäue', 'Häue und Schnitte', 'Stücke und Handarbeit', 'Fechtarten', 'Moderne Begriffe' );
+		return array( 'Grundbegriffe', 'Die fünf Wörter', 'Huten', 'Meisterhäue', 'Häue und Schnitte', 'Stücke und Handarbeit', 'Fechtarten', 'Moderne Begriffe' );
 	}
 
 	/** Grundbestand. Eigene Formulierungen, kurz und fürs Training gedacht. */
@@ -32,13 +32,12 @@ class HKL_Compendium {
 			// Grundbegriffe.
 			array( 'Zettel', 'Grundbegriffe', 'Die gereimten Merkverse Liechtenauers. Sie fassen seine Lehre knapp und bewusst verschlüsselt zusammen und waren für Eingeweihte gedacht.' ),
 			array( 'Glosse', 'Grundbegriffe', 'Erklärung zu den Merkversen, verfasst von späteren Meistern, z. B. in der Handschrift Döbringer (Hs. 3227a), bei Sigmund Ringeck, im Codex Danzig oder bei Peter von Danzig und Jud Lew.' ),
-			array( 'Die fünf Wörter', 'Grundbegriffe', 'Vor, Nach, Schwech, Sterck und Indes. Darauf baut die ganze Kunst auf.' ),
-			array( 'Vor', 'Grundbegriffe', 'Die Initiative: Wer zuerst angreift und den Gegner zum Reagieren zwingt, hat das Vor. Ziel ist, es zu nehmen und nicht mehr abzugeben.' ),
-			array( 'Nach', 'Grundbegriffe', 'Das Gegenteil des Vor: Man muss auf die Aktion des Gegners reagieren. Aus dem Nach versucht man mit dem Indes wieder ins Vor zu kommen.' ),
-			array( 'Indes', 'Grundbegriffe', '«Unterdessen»: Der Augenblick, in dem man während der Aktion des Gegners handelt, z. B. in der Bindung fühlt und sofort reagiert. Damit gewinnt man das Vor zurück.' ),
-			array( 'Schwech und Sterck', 'Grundbegriffe', 'Weich und hart in der Bindung, also wie stark der Gegner gegen die Klinge drückt. Gegen Härte arbeitet man weich (z. B. Abnehmen), gegen Weichheit hart (z. B. Ort ansetzen).' ),
+			array( 'Die fünf Wörter', 'Die fünf Wörter', 'Vor, Nach, Schwech, Sterck und Indes. Darauf baut die ganze Kunst auf. Hier als drei Artikel erklärt: Vor und Nach, Schwech und Sterck, Indes.' ),
+			array( 'Vor und Nach', 'Die fünf Wörter', 'Vor ist die Initiative: Wer zuerst angreift und den Gegner zum Reagieren zwingt, hat das Vor. Ziel ist, es zu nehmen und nicht mehr abzugeben. Nach ist das Gegenteil: Man muss auf die Aktion des Gegners reagieren. Aus dem Nach versucht man mit dem Indes wieder ins Vor zu kommen.' ),
+			array( 'Indes', 'Die fünf Wörter', '«Unterdessen»: Der Augenblick, in dem man während der Aktion des Gegners handelt, z. B. in der Bindung fühlt und sofort reagiert. Damit gewinnt man das Vor zurück.' ),
+			array( 'Schwech und Sterck (Schwäche und Stärke)', 'Die fünf Wörter', 'Die Teile der Klinge: Die Stärke reicht vom Gehilz bis zur Mitte, die Schwäche von der Mitte bis zum Ort. In der Bindung beherrscht man mit der eigenen Stärke die Schwäche des Gegners, darum winden und arbeiten die Stücke immer darauf hin. Wie stark der Gegner drückt, beschreiben Hart und Weich.' ),
+			array( 'Hart und Weich', 'Die fünf Wörter', 'Wie stark der Gegner in der Bindung gegen die Klinge drückt, das man durch Fühlen erkennt. Gegen Härte arbeitet man weich, also man gibt nach und nimmt ab oder windet um die Klinge herum. Gegen Weichheit arbeitet man hart, also man drückt durch und setzt den Ort an.' ),
 			array( 'Fühlen', 'Grundbegriffe', 'Im Moment der Bindung am Druck spüren, ob der Gegner weich oder hart ist, und daraus die richtige Fortsetzung wählen.' ),
-			array( 'Stärke und Schwäche', 'Grundbegriffe', 'Teile der Klinge: Die Stärke reicht vom Gehilz bis zur Mitte, die Schwäche von der Mitte bis zum Ort. Mit der Stärke beherrscht man die Schwäche des Gegners.' ),
 			array( 'Ort', 'Grundbegriffe', 'Die Spitze des Schwerts. «Den Ort ansetzen» heisst, ihn auf eine Blösse des Gegners zu richten oder dort zu stossen.' ),
 			array( 'Lange und kurze Schneide', 'Grundbegriffe', 'Die lange Schneide zeigt bei normalem Griff zum Gegner (Seite der Fingerknöchel), die kurze Schneide ist die Rückseite der Klinge.' ),
 			array( 'Gehilz, Kreuz und Knopf', 'Grundbegriffe', 'Der Griff, die Parierstange und der Knauf. Kreuz und Knopf werden auch aktiv eingesetzt, etwa beim Halbschwert oder beim Mordschlag.' ),
