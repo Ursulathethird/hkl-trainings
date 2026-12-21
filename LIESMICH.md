@@ -8,6 +8,10 @@ Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen 
 - Alle Bücher, Dokumente und Begriffe bleiben unverändert erhalten.
 - Alte Links auf die frühere Compendium-Seite (auch mit Sprungmarke auf einen Begriff) leiten automatisch auf den Compendium-Reiter der Bibliothek weiter.
 
+## Neu in Version 2.28.1
+
+- Unter «Mein Konto» steht das Häkchen «💬 WhatsApp im Menü ausblenden» jetzt direkt unter dem Kasten mit der WhatsApp-Einladung.
+
 ## Neu in Version 2.28: Wissensstand Langschwert und Langes Messer
 
 - Der Reiter «Mein Wissensstand» heisst neu **«⚔️ Wissensstand Langschwert»**. Daneben gibt es den Reiter **«🗡️ Wissensstand Langes Messer»** mit eigener Themenliste und eigenem Notizfeld.
