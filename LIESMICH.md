@@ -2,6 +2,12 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.24: Themen im Wissensstand selbst verwalten
+
+- Die Themenliste unter **«🎯 Mein Wissensstand»** wurde aufgeräumt. Sie enthält zum Start nur noch das Kapitel **Meisterhäue** mit Zornhau, Krumphau, Zwerchhau, Schielhau und Scheitelhau.
+- Der Vorstand (Trainingsverwaltung, Kassier, Shop) verwaltet Themen direkt auf der Seite: **➕ Thema zu «…» hinzufügen** unter jedem Kapitel, **➕ Neues Kapitel** am Schluss, ✏️ neben einem Thema zum Umbenennen, Verschieben in ein anderes Kapitel oder Löschen, ✏️ neben einer Kapitelüberschrift zum Umbenennen.
+- Beim Umbenennen bleiben die Einschätzungen der Mitglieder erhalten.
+
 ## Neu in Version 2.23.1: Anonym posten im Trainingsforum
 
 - Vorschläge, Fragen und Antworten lassen sich mit dem Häkchen **«🕶️ Anonym»** veröffentlichen. Statt des Namens steht dann «Anonym», für alle inklusive Trainerteam. Wer selbst gepostet hat, sieht «Anonym (du)» und kann den Beitrag weiterhin löschen.
