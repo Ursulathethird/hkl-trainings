@@ -1,0 +1,692 @@
+<?php
+/**
+ * Trainingsforum: Vorschläge und Fragen zum Training, persönlicher Wissensstand pro Thema
+ * und eine Übersicht für das Trainerteam (wer steht wo, welche Themen sind gefragt bzw. nötig).
+ *
+ * @package HKL_Trainings
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class HKL_Forum {
+
+	const OPT        = 'hkl_forum';
+	const OPT_THEMEN = 'hkl_forum_themen';
+	const META       = 'hkl_wissen';
+	const META_ZIEL  = 'hkl_wissen_ziel';
+	const META_NOTIZ = 'hkl_wissen_notiz';
+	const META_DATUM = 'hkl_wissen_datum';
+
+	public static function init() {
+		add_shortcode( 'hkl_forum', array( __CLASS__, 'shortcode' ) );
+		foreach ( array( 'beitrag', 'antwort', 'stimme', 'status', 'loeschen', 'wissen', 'themen' ) as $a ) {
+			add_action( 'admin_post_hkl_forum_' . $a, array( __CLASS__, 'handle_' . $a ) );
+		}
+	}
+
+	/** Trainerteam: Trainingsverwaltung (Vorstand) oder Administrator. */
+	public static function trainer() {
+		return current_user_can( HKL_Trainings::CAP_VERW ) || current_user_can( 'manage_options' );
+	}
+
+	/** Stufen der Selbsteinschätzung. */
+	public static function stufen() {
+		return array(
+			0 => array( 'Noch nie gemacht', '#eceff1', '#455a64' ),
+			1 => array( 'Kenne ich', '#ffe9a8', '#5d4300' ),
+			2 => array( 'Klappt im Drill', '#b7e1b9', '#1b4d1e' ),
+			3 => array( 'Klappt im Freifechten', '#2e7d32', '#ffffff' ),
+		);
+	}
+
+	public static function stati() {
+		return array(
+			'offen'    => array( 'Offen', '#eceff1', '#37474f' ),
+			'geplant'  => array( '📅 Geplant', '#e3f2fd', '#0d47a1' ),
+			'erledigt' => array( '✅ Erledigt', '#e8f5e9', '#1b5e20' ),
+		);
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * Themen
+	 * ------------------------------------------------------------------ */
+
+	/** Grundbestand an Themen, gegliedert in Gruppen. */
+	public static function standard_themen() {
+		$l = array(
+			'Grundlagen'         => array( 'Sicherheit und Ausrüstung', 'Stand und Schritte', 'Distanz (Mensur)', 'Timing (Vor, Nach, Indes)' ),
+			'Huten'              => array( 'Die vier Huten (Vom Tag, Ochs, Pflug, Alber)', 'Weitere Huten (Langort, Nebenhut, Schrankhut)' ),
+			'Häue'               => array( 'Ober- und Unterhäue', 'Zornhau', 'Krumphau', 'Zwerchhau', 'Schielhau', 'Scheitelhau' ),
+			'Bindung und Stücke' => array( 'Fühlen (Schwech und Sterck)', 'Abnehmen, Durchwechseln, Zucken', 'Winden', 'Duplieren und Mutieren', 'Abschneiden und Hende drücken' ),
+			'Weitere Fechtarten' => array( 'Halbschwert', 'Ringen am Schwert', 'Langes Messer' ),
+			'Freifechten'        => array( 'Sparring', 'Turnierfechten' ),
+		);
+		$out = array();
+		foreach ( $l as $g => $themen ) {
+			foreach ( $themen as $t ) {
+				$out[] = array( 'id' => sanitize_title( $t ), 't' => $t, 'g' => $g );
+			}
+		}
+		return $out;
+	}
+
+	public static function themen() {
+		$t = get_option( self::OPT_THEMEN, null );
+		return is_array( $t ) && $t ? $t : self::standard_themen();
+	}
+
+	/** Themen als Textzeilen «Gruppe | Thema» für das Bearbeitungsfeld. */
+	private static function themen_text() {
+		$z = array();
+		foreach ( self::themen() as $t ) {
+			$z[] = $t['g'] . ' | ' . $t['t'];
+		}
+		return implode( "\n", $z );
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * Daten
+	 * ------------------------------------------------------------------ */
+
+	public static function beitraege() {
+		$b = get_option( self::OPT, array() );
+		return is_array( $b ) ? $b : array();
+	}
+
+	private static function speichern( $liste ) {
+		update_option( self::OPT, array_values( $liste ), false );
+	}
+
+	/** Darf die aktuelle Person den Beitrag sehen? Private Fragen sehen nur Verfasser und Trainerteam. */
+	private static function sichtbar( $b ) {
+		return empty( $b['privat'] ) || (int) $b['u'] === get_current_user_id() || self::trainer();
+	}
+
+	private static function name( $uid ) {
+		$u = get_userdata( (int) $uid );
+		return $u ? $u->display_name : 'Ehemaliges Mitglied';
+	}
+
+	/** Mitglieder, die ihren Wissensstand erfasst haben. */
+	private static function erfasste() {
+		return get_users(
+			array(
+				'meta_key' => self::META_DATUM, // phpcs:ignore WordPress.DB.SlowDBQuery
+				'orderby'  => 'display_name',
+				'order'    => 'ASC',
+				'fields'   => array( 'ID', 'display_name' ),
+			)
+		);
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * Formular-Verarbeitung
+	 * ------------------------------------------------------------------ */
+
+	private static function pruefen( $nonce ) {
+		if ( ! HKL_Bereich::ist_mitglied() ) {
+			wp_die( 'Keine Berechtigung.', '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( $nonce );
+		return wp_unslash( $_POST ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+	}
+
+	private static function zurueck( $msg, $tab = 'forum', $anker = '' ) {
+		$url = wp_get_referer() ? wp_get_referer() : home_url( '/' );
+		$url = remove_query_arg( array( 'hkl_msg', 'hkl_tab' ), strtok( $url, '#' ) );
+		wp_safe_redirect( add_query_arg( array( 'hkl_msg' => $msg, 'hkl_tab' => $tab ), $url ) . '#' . ( $anker ? $anker : 'hkl-forum' ) );
+		exit;
+	}
+
+	public static function handle_beitrag() {
+		$p     = self::pruefen( 'hkl_forum' );
+		$titel = isset( $p['titel'] ) ? sanitize_text_field( $p['titel'] ) : '';
+		$text  = isset( $p['text'] ) ? sanitize_textarea_field( $p['text'] ) : '';
+		if ( '' === $titel ) {
+			self::zurueck( 'fo_fehlt' );
+		}
+		$typ    = isset( $p['typ'] ) && 'frage' === $p['typ'] ? 'frage' : 'vorschlag';
+		$thema  = isset( $p['thema'] ) ? sanitize_title( $p['thema'] ) : '';
+		$id     = 'f' . substr( md5( $titel . microtime() . wp_rand() ), 0, 10 );
+		$liste  = self::beitraege();
+		$liste[] = array(
+			'id'       => $id,
+			'typ'      => $typ,
+			't'        => mb_substr( $titel, 0, 150 ),
+			'x'        => mb_substr( $text, 0, 5000 ),
+			'thema'    => in_array( $thema, wp_list_pluck( self::themen(), 'id' ), true ) ? $thema : '',
+			'privat'   => 'frage' === $typ && ! empty( $p['privat'] ) ? 1 : 0,
+			'u'        => get_current_user_id(),
+			'd'        => time(),
+			'stimmen'  => 'vorschlag' === $typ ? array( get_current_user_id() ) : array(),
+			'status'   => 'offen',
+			'antworten' => array(),
+		);
+		self::speichern( $liste );
+		self::zurueck( 'fo_neu', 'forum', 'hkl-f-' . $id );
+	}
+
+	public static function handle_antwort() {
+		$p    = self::pruefen( 'hkl_forum' );
+		$id   = isset( $p['id'] ) ? sanitize_key( $p['id'] ) : '';
+		$text = isset( $p['text'] ) ? sanitize_textarea_field( $p['text'] ) : '';
+		if ( '' === trim( $text ) ) {
+			self::zurueck( 'fo_fehlt', 'forum', 'hkl-f-' . $id );
+		}
+		$liste = self::beitraege();
+		foreach ( $liste as &$b ) {
+			if ( $b['id'] === $id && self::sichtbar( $b ) ) {
+				$b['antworten'][] = array(
+					'id' => 'a' . substr( md5( $text . microtime() ), 0, 8 ),
+					'x'  => mb_substr( $text, 0, 5000 ),
+					'u'  => get_current_user_id(),
+					'd'  => time(),
+				);
+			}
+		}
+		unset( $b );
+		self::speichern( $liste );
+		self::zurueck( 'fo_antwort', 'forum', 'hkl-f-' . $id );
+	}
+
+	public static function handle_stimme() {
+		$p     = self::pruefen( 'hkl_forum' );
+		$id    = isset( $p['id'] ) ? sanitize_key( $p['id'] ) : '';
+		$uid   = get_current_user_id();
+		$liste = self::beitraege();
+		foreach ( $liste as &$b ) {
+			if ( $b['id'] === $id && self::sichtbar( $b ) ) {
+				$st           = array_map( 'intval', (array) $b['stimmen'] );
+				$b['stimmen'] = in_array( $uid, $st, true ) ? array_values( array_diff( $st, array( $uid ) ) ) : array_merge( $st, array( $uid ) );
+			}
+		}
+		unset( $b );
+		self::speichern( $liste );
+		self::zurueck( '', 'forum', 'hkl-f-' . $id );
+	}
+
+	public static function handle_status() {
+		$p = self::pruefen( 'hkl_forum' );
+		if ( ! self::trainer() ) {
+			wp_die( 'Keine Berechtigung.', '', array( 'response' => 403 ) );
+		}
+		$id     = isset( $p['id'] ) ? sanitize_key( $p['id'] ) : '';
+		$status = isset( $p['status'] ) ? sanitize_key( $p['status'] ) : '';
+		if ( isset( self::stati()[ $status ] ) ) {
+			$liste = self::beitraege();
+			foreach ( $liste as &$b ) {
+				if ( $b['id'] === $id ) {
+					$b['status'] = $status;
+				}
+			}
+			unset( $b );
+			self::speichern( $liste );
+		}
+		self::zurueck( 'fo_status', 'forum', 'hkl-f-' . $id );
+	}
+
+	/** Löscht einen Beitrag oder (mit aid) eine Antwort. Erlaubt für Verfasser und Trainerteam. */
+	public static function handle_loeschen() {
+		$p     = self::pruefen( 'hkl_forum' );
+		$id    = isset( $p['id'] ) ? sanitize_key( $p['id'] ) : '';
+		$aid   = isset( $p['aid'] ) ? sanitize_key( $p['aid'] ) : '';
+		$uid   = get_current_user_id();
+		$liste = self::beitraege();
+		$trainer = self::trainer();
+		foreach ( $liste as $i => $b ) {
+			if ( $b['id'] !== $id ) {
+				continue;
+			}
+			if ( $aid ) {
+				$liste[ $i ]['antworten'] = array_values(
+					array_filter(
+						(array) $b['antworten'],
+						function ( $a ) use ( $aid, $uid, $trainer ) {
+							return ! ( $a['id'] === $aid && ( (int) $a['u'] === $uid || $trainer ) );
+						}
+					)
+				);
+			} elseif ( (int) $b['u'] === $uid || $trainer ) {
+				unset( $liste[ $i ] );
+			}
+		}
+		self::speichern( $liste );
+		self::zurueck( 'fo_weg', 'forum', $aid ? 'hkl-f-' . $id : '' );
+	}
+
+	public static function handle_wissen() {
+		$p     = self::pruefen( 'hkl_forum_wissen' );
+		$uid   = get_current_user_id();
+		$stand = array();
+		$ziel  = array();
+		foreach ( self::themen() as $t ) {
+			if ( isset( $p['stand'][ $t['id'] ] ) && '' !== $p['stand'][ $t['id'] ] ) {
+				$v = (int) $p['stand'][ $t['id'] ];
+				if ( isset( self::stufen()[ $v ] ) ) {
+					$stand[ $t['id'] ] = $v;
+				}
+			}
+			if ( ! empty( $p['ziel'][ $t['id'] ] ) ) {
+				$ziel[] = $t['id'];
+			}
+		}
+		update_user_meta( $uid, self::META, $stand );
+		update_user_meta( $uid, self::META_ZIEL, $ziel );
+		update_user_meta( $uid, self::META_NOTIZ, isset( $p['notiz'] ) ? mb_substr( sanitize_textarea_field( $p['notiz'] ), 0, 3000 ) : '' );
+		update_user_meta( $uid, self::META_DATUM, time() );
+		self::zurueck( 'fo_wissen', 'wissen' );
+	}
+
+	public static function handle_themen() {
+		$p = self::pruefen( 'hkl_forum_themen' );
+		if ( ! self::trainer() ) {
+			wp_die( 'Keine Berechtigung.', '', array( 'response' => 403 ) );
+		}
+		if ( ! empty( $p['standard'] ) ) {
+			delete_option( self::OPT_THEMEN );
+			self::zurueck( 'fo_themen', 'uebersicht', 'hkl-fo-themen' );
+		}
+		$neu  = array();
+		$ids  = array();
+		$zeil = preg_split( '/\r\n|\r|\n/', isset( $p['themen'] ) ? (string) $p['themen'] : '' );
+		foreach ( $zeil as $z ) {
+			$teile = array_map( 'trim', explode( '|', $z, 2 ) );
+			$t     = sanitize_text_field( isset( $teile[1] ) ? $teile[1] : $teile[0] );
+			$g     = isset( $teile[1] ) ? sanitize_text_field( $teile[0] ) : 'Weitere Themen';
+			$id    = sanitize_title( $t );
+			if ( '' === $t || '' === $id || in_array( $id, $ids, true ) ) {
+				continue;
+			}
+			$ids[] = $id;
+			$neu[] = array( 'id' => $id, 't' => $t, 'g' => '' !== $g ? $g : 'Weitere Themen' );
+		}
+		if ( $neu ) {
+			update_option( self::OPT_THEMEN, $neu, false );
+		}
+		self::zurueck( $neu ? 'fo_themen' : 'fo_fehlt', 'uebersicht', 'hkl-fo-themen' );
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * Darstellung
+	 * ------------------------------------------------------------------ */
+
+	private static function form_start( $action, $nonce = 'hkl_forum', $klasse = '' ) {
+		return '<form method="post" class="' . esc_attr( $klasse ) . '" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="hkl_forum_' . esc_attr( $action ) . '">' . wp_nonce_field( $nonce, '_wpnonce', true, false );
+	}
+
+	private static function datum( $ts ) {
+		return esc_html( wp_date( 'j.n.Y', (int) $ts ) );
+	}
+
+	private static function text( $x ) {
+		return nl2br( esc_html( $x ) );
+	}
+
+	private static function badge( $text, $bg, $fg ) {
+		return '<span class="bdg" style="background:' . esc_attr( $bg ) . ';color:' . esc_attr( $fg ) . '">' . esc_html( $text ) . '</span>';
+	}
+
+	private static function thema_name( $id ) {
+		foreach ( self::themen() as $t ) {
+			if ( $t['id'] === $id ) {
+				return $t['t'];
+			}
+		}
+		return '';
+	}
+
+	/** Auswahlliste der Themen, gruppiert. */
+	private static function themen_select( $name, $id ) {
+		$h      = '<select name="' . esc_attr( $name ) . '" id="' . esc_attr( $id ) . '"><option value="">– kein bestimmtes Thema –</option>';
+		$gruppe = null;
+		foreach ( self::themen() as $t ) {
+			if ( $t['g'] !== $gruppe ) {
+				$h     .= ( null !== $gruppe ? '</optgroup>' : '' ) . '<optgroup label="' . esc_attr( $t['g'] ) . '">';
+				$gruppe = $t['g'];
+			}
+			$h .= '<option value="' . esc_attr( $t['id'] ) . '">' . esc_html( $t['t'] ) . '</option>';
+		}
+		return $h . ( null !== $gruppe ? '</optgroup>' : '' ) . '</select>';
+	}
+
+	private static function karte( $b ) {
+		$uid     = get_current_user_id();
+		$trainer = self::trainer();
+		$stati   = self::stati();
+		$status  = isset( $stati[ $b['status'] ] ) ? $b['status'] : 'offen';
+		$st      = array_map( 'intval', (array) $b['stimmen'] );
+		$hat     = in_array( $uid, $st, true );
+		$eigen   = (int) $b['u'] === $uid;
+
+		$h  = '<article class="karte' . ( 'erledigt' === $status ? ' erl' : '' ) . '" id="hkl-f-' . esc_attr( $b['id'] ) . '" data-typ="' . esc_attr( $b['typ'] ) . '" data-status="' . esc_attr( $status ) . '">';
+		$h .= '<div class="k-kopf">';
+		$h .= self::badge( 'frage' === $b['typ'] ? '❓ Frage' : '💡 Vorschlag', 'frage' === $b['typ'] ? '#f3e5f5' : '#fff8e1', 'frage' === $b['typ'] ? '#6a1b9a' : '#6d4c00' );
+		if ( 'offen' !== $status ) {
+			$h .= self::badge( $stati[ $status ][0], $stati[ $status ][1], $stati[ $status ][2] );
+		}
+		if ( ! empty( $b['privat'] ) ) {
+			$h .= self::badge( '🔒 nur Trainerteam', '#fce4ec', '#880e4f' );
+		}
+		if ( ! empty( $b['thema'] ) && self::thema_name( $b['thema'] ) ) {
+			$h .= self::badge( '🎯 ' . self::thema_name( $b['thema'] ), '#e8eaf6', '#283593' );
+		}
+		$h .= '</div>';
+		$h .= '<h4>' . esc_html( $b['t'] ) . '</h4>';
+		$h .= '<div class="meta">' . esc_html( self::name( $b['u'] ) ) . ' · ' . self::datum( $b['d'] ) . '</div>';
+		if ( '' !== $b['x'] ) {
+			$h .= '<div class="txt">' . self::text( $b['x'] ) . '</div>';
+		}
+
+		$h .= '<div class="aktionen">';
+		$h .= self::form_start( 'stimme', 'hkl_forum', 'inl' ) . '<input type="hidden" name="id" value="' . esc_attr( $b['id'] ) . '"><button class="stimme' . ( $hat ? ' an' : '' ) . '" title="' . ( $hat ? 'Stimme zurücknehmen' : ( 'frage' === $b['typ'] ? 'Diese Frage habe ich auch' : 'Das möchte ich auch' ) ) . '">👍 ' . ( 'frage' === $b['typ'] ? 'Frage ich mich auch' : 'Will ich auch' ) . ' <b>' . count( $st ) . '</b></button></form>';
+		if ( $trainer ) {
+			$h .= self::form_start( 'status', 'hkl_forum', 'inl' ) . '<input type="hidden" name="id" value="' . esc_attr( $b['id'] ) . '"><select name="status" aria-label="Status" onchange="this.form.submit()">';
+			foreach ( $stati as $k => $s ) {
+				$h .= '<option value="' . esc_attr( $k ) . '"' . selected( $k, $status, false ) . '>' . esc_html( wp_strip_all_tags( $s[0] ) ) . '</option>';
+			}
+			$h .= '</select><noscript><button>OK</button></noscript></form>';
+		}
+		if ( $eigen || $trainer ) {
+			$h .= self::form_start( 'loeschen', 'hkl_forum', 'inl' ) . '<input type="hidden" name="id" value="' . esc_attr( $b['id'] ) . '"><button class="weg" onclick="return confirm(\'Beitrag «' . esc_js( $b['t'] ) . '» löschen?\')">🗑</button></form>';
+		}
+		$h .= '</div>';
+
+		$antw = (array) $b['antworten'];
+		$h   .= '<div class="antw">';
+		foreach ( $antw as $a ) {
+			$vom_trainer = user_can( (int) $a['u'], HKL_Trainings::CAP_VERW );
+			$h          .= '<div class="a' . ( $vom_trainer ? ' tr' : '' ) . '"><div class="meta">' . esc_html( self::name( $a['u'] ) ) . ( $vom_trainer ? ' <span class="trn">Trainerteam</span>' : '' ) . ' · ' . self::datum( $a['d'] );
+			if ( (int) $a['u'] === $uid || $trainer ) {
+				$h .= self::form_start( 'loeschen', 'hkl_forum', 'inl' ) . '<input type="hidden" name="id" value="' . esc_attr( $b['id'] ) . '"><input type="hidden" name="aid" value="' . esc_attr( $a['id'] ) . '"><button class="weg klein" title="Antwort löschen" onclick="return confirm(\'Antwort löschen?\')">🗑</button></form>';
+			}
+			$h .= '</div>' . self::text( $a['x'] ) . '</div>';
+		}
+		$h .= '<details class="antworten"><summary>💬 ' . ( $antw ? 'Antworten (' . count( $antw ) . ')' : 'Antworten' ) . '</summary>' . self::form_start( 'antwort' ) . '<input type="hidden" name="id" value="' . esc_attr( $b['id'] ) . '"><textarea name="text" required aria-label="Antwort" placeholder="Deine Antwort …"></textarea><button class="gruen">Antwort senden</button></form></details>';
+		$h .= '</div></article>';
+		return $h;
+	}
+
+	private static function tab_forum() {
+		$alle = array_values( array_filter( self::beitraege(), array( __CLASS__, 'sichtbar' ) ) );
+		usort(
+			$alle,
+			function ( $a, $b ) {
+				$ea = 'erledigt' === $a['status'] ? 1 : 0;
+				$eb = 'erledigt' === $b['status'] ? 1 : 0;
+				if ( $ea !== $eb ) {
+					return $ea - $eb;
+				}
+				$sa = count( (array) $a['stimmen'] );
+				$sb = count( (array) $b['stimmen'] );
+				return $sa !== $sb ? $sb - $sa : $b['d'] - $a['d'];
+			}
+		);
+		$h  = '<details class="neu"' . ( $alle ? '' : ' open' ) . '><summary>➕ Neuer Vorschlag oder neue Frage</summary>' . self::form_start( 'beitrag', 'hkl_forum', 'ff' );
+		$h .= '<div class="typwahl" role="radiogroup" aria-label="Art"><label><input type="radio" name="typ" value="vorschlag" checked> 💡 Vorschlag fürs Training</label><label><input type="radio" name="typ" value="frage"> ❓ Frage</label></div>';
+		$h .= '<label for="hkl-fo-t">Titel</label><input id="hkl-fo-t" name="titel" required maxlength="150" placeholder="z. B. Mehr Zwerchhau-Drills oder Wann nutze ich Abnehmen?">';
+		$h .= '<label for="hkl-fo-x">Beschreibung <small>optional</small></label><textarea id="hkl-fo-x" name="text" placeholder="Worum geht es genau? Was möchtest du üben oder verstehen?"></textarea>';
+		$h .= '<label for="hkl-fo-th">Thema <small>optional, hilft dem Trainerteam bei der Planung</small></label>' . self::themen_select( 'thema', 'hkl-fo-th' );
+		$h .= '<label class="chk nur-frage"><input type="checkbox" name="privat" value="1"> 🔒 Nur das Trainerteam darf diese Frage sehen</label>';
+		$h .= '<div class="knopf"><button class="gruen">Veröffentlichen</button></div></form></details>';
+
+		$nv = count( array_filter( $alle, function ( $b ) { return 'vorschlag' === $b['typ']; } ) );
+		$h .= '<div class="chips" role="group" aria-label="Filter"><button type="button" class="an" data-f="">Alle (' . count( $alle ) . ')</button><button type="button" data-f="vorschlag">💡 Vorschläge (' . $nv . ')</button><button type="button" data-f="frage">❓ Fragen (' . ( count( $alle ) - $nv ) . ')</button><button type="button" data-f="offen">Noch offen</button></div>';
+		if ( ! $alle ) {
+			return $h . '<p class="leer">Noch keine Beiträge. Schreib den ersten Vorschlag!</p>';
+		}
+		$h .= '<div class="liste">';
+		foreach ( $alle as $b ) {
+			$h .= self::karte( $b );
+		}
+		return $h . '</div><p class="leer" id="hkl-fo-leer" hidden>Keine Beiträge in dieser Auswahl.</p>';
+	}
+
+	private static function tab_wissen() {
+		$uid   = get_current_user_id();
+		$stand = (array) get_user_meta( $uid, self::META, true );
+		$ziel  = (array) get_user_meta( $uid, self::META_ZIEL, true );
+		$datum = (int) get_user_meta( $uid, self::META_DATUM, true );
+		$stufen = self::stufen();
+
+		$h  = '<div class="einl">Schätze ein, wie sicher du dich in den einzelnen Themen fühlst, und markiere mit ⭐, was du als Nächstes lernen möchtest. So kann das Trainerteam die Trainings besser auf euch abstimmen. <strong>Nur du und das Trainerteam sehen deine Angaben.</strong>';
+		$h .= $datum ? '<br><small>Zuletzt gespeichert am ' . self::datum( $datum ) . '. Passe es an, wann immer du Fortschritte machst.</small>' : '';
+		$h .= '</div><div class="legende">';
+		foreach ( $stufen as $s ) {
+			$h .= '<span><i style="background:' . esc_attr( $s[1] ) . '"></i>' . esc_html( $s[0] ) . '</span>';
+		}
+		$h .= '<span>⭐ möchte ich lernen</span></div>';
+		$h .= self::form_start( 'wissen', 'hkl_forum_wissen', 'wf' );
+		$gruppe = null;
+		foreach ( self::themen() as $t ) {
+			if ( $t['g'] !== $gruppe ) {
+				$h     .= ( null !== $gruppe ? '</div>' : '' ) . '<h3>' . esc_html( $t['g'] ) . '</h3><div class="gr">';
+				$gruppe = $t['g'];
+			}
+			$v  = isset( $stand[ $t['id'] ] ) ? (int) $stand[ $t['id'] ] : null;
+			$h .= '<div class="zeile" role="group" aria-labelledby="hkl-fo-l-' . esc_attr( $t['id'] ) . '"><div class="th" id="hkl-fo-l-' . esc_attr( $t['id'] ) . '">' . esc_html( $t['t'] ) . '</div><div class="stufen">';
+			foreach ( $stufen as $n => $s ) {
+				$h .= '<label style="--bg:' . esc_attr( $s[1] ) . ';--fg:' . esc_attr( $s[2] ) . '"><input type="radio" name="stand[' . esc_attr( $t['id'] ) . ']" value="' . (int) $n . '"' . checked( $v, $n, false ) . '><span>' . esc_html( $s[0] ) . '</span></label>';
+			}
+			$h .= '</div><label class="stern" title="Möchte ich lernen"><input type="checkbox" name="ziel[' . esc_attr( $t['id'] ) . ']" value="1"' . checked( in_array( $t['id'], $ziel, true ), true, false ) . '><span>⭐</span></label></div>';
+		}
+		$h .= ( null !== $gruppe ? '</div>' : '' );
+		$h .= '<label class="notiz" for="hkl-fo-notiz">Notizen, Ziele und Fragen an das Trainerteam <small>optional, nur für dich und das Trainerteam</small></label><textarea id="hkl-fo-notiz" name="notiz" placeholder="z. B. Ich möchte im Frühling an mein erstes Turnier. Beim Winden verstehe ich nicht, wann ich welche Seite nehme.">' . esc_textarea( (string) get_user_meta( $uid, self::META_NOTIZ, true ) ) . '</textarea>';
+		$h .= '<div class="knopf sticky"><button class="gruen">💾 Wissensstand speichern</button></div></form>';
+		return $h;
+	}
+
+	private static function tab_uebersicht() {
+		$themen = self::themen();
+		$leute  = self::erfasste();
+		$alle   = self::beitraege();
+		$stufen = self::stufen();
+
+		// Kennzahlen pro Thema.
+		$zahlen = array();
+		foreach ( $themen as $t ) {
+			$zahlen[ $t['id'] ] = array( 'summe' => 0, 'n' => 0, 'tief' => 0, 'ziel' => 0, 'stimmen' => 0 );
+		}
+		$daten = array();
+		foreach ( $leute as $p ) {
+			$s = (array) get_user_meta( $p->ID, self::META, true );
+			$z = (array) get_user_meta( $p->ID, self::META_ZIEL, true );
+			$daten[ $p->ID ] = array( $s, $z );
+			foreach ( $themen as $t ) {
+				if ( isset( $s[ $t['id'] ] ) ) {
+					$zahlen[ $t['id'] ]['summe'] += (int) $s[ $t['id'] ];
+					$zahlen[ $t['id'] ]['n']++;
+					if ( (int) $s[ $t['id'] ] <= 1 ) {
+						$zahlen[ $t['id'] ]['tief']++;
+					}
+				}
+				if ( in_array( $t['id'], $z, true ) ) {
+					$zahlen[ $t['id'] ]['ziel']++;
+				}
+			}
+		}
+		foreach ( $alle as $b ) {
+			if ( ! empty( $b['thema'] ) && isset( $zahlen[ $b['thema'] ] ) && 'erledigt' !== $b['status'] ) {
+				$zahlen[ $b['thema'] ]['stimmen'] += max( 1, count( (array) $b['stimmen'] ) );
+			}
+		}
+		$offen_v = count( array_filter( $alle, function ( $b ) { return 'vorschlag' === $b['typ'] && 'offen' === $b['status']; } ) );
+		$offen_f = array_filter( $alle, function ( $b ) { return 'frage' === $b['typ'] && 'offen' === $b['status']; } );
+
+		$h  = '<div class="kpi"><div><b>' . count( $leute ) . '</b>Mitglieder mit Wissensstand</div><div><b>' . $offen_v . '</b>offene Vorschläge</div><div><b>' . count( $offen_f ) . '</b>offene Fragen</div></div>';
+
+		// Themenliste.
+		$h .= '<h3>Themen: gefragt und nötig</h3><p class="hilfe"><b>Nachholbedarf</b> = Mitglieder, die das Thema höchstens «kennen». <b>Gefragt</b> = ⭐ «möchte ich lernen» plus Stimmen für offene Vorschläge zu diesem Thema. Spaltentitel anklicken zum Sortieren.</p>';
+		$h .= '<div class="scroll"><table class="tab-th sortierbar"><thead><tr><th data-s="t">Thema</th><th data-s="n" class="z">Ø Stand</th><th data-s="n" class="z">Nachholbedarf</th><th data-s="n" class="z">Gefragt</th><th data-s="n" class="z">Angaben</th></tr></thead><tbody>';
+		foreach ( $themen as $t ) {
+			$z   = $zahlen[ $t['id'] ];
+			$avg = $z['n'] ? $z['summe'] / $z['n'] : null;
+			$h  .= '<tr><td data-v="' . esc_attr( $t['g'] . ' ' . $t['t'] ) . '"><small>' . esc_html( $t['g'] ) . '</small><br>' . esc_html( $t['t'] ) . '</td>';
+			$h  .= '<td class="z" data-v="' . ( null === $avg ? -1 : round( $avg, 2 ) ) . '">' . ( null === $avg ? '–' : '<span class="balken" title="' . esc_attr( number_format( $avg, 1, '.', '' ) . ' von 3' ) . '"><i style="width:' . round( $avg / 3 * 100 ) . '%"></i></span> ' . esc_html( number_format( $avg, 1, '.', '' ) ) ) . '</td>';
+			$h  .= '<td class="z" data-v="' . (int) $z['tief'] . '">' . ( $z['n'] ? (int) $z['tief'] . ' <small>(' . round( $z['tief'] / $z['n'] * 100 ) . '%)</small>' : '–' ) . '</td>';
+			$h  .= '<td class="z" data-v="' . ( $z['ziel'] + $z['stimmen'] ) . '">' . ( $z['ziel'] + $z['stimmen'] ? ( $z['ziel'] ? '⭐ ' . (int) $z['ziel'] : '' ) . ( $z['ziel'] && $z['stimmen'] ? ' · ' : '' ) . ( $z['stimmen'] ? '👍 ' . (int) $z['stimmen'] : '' ) : '–' ) . '</td>';
+			$h  .= '<td class="z" data-v="' . (int) $z['n'] . '">' . (int) $z['n'] . '</td></tr>';
+		}
+		$h .= '</tbody></table></div>';
+
+		// Offene Fragen.
+		if ( $offen_f ) {
+			$h .= '<h3>Offene Fragen</h3><ul class="fragen">';
+			foreach ( $offen_f as $b ) {
+				$h .= '<li><a href="#hkl-f-' . esc_attr( $b['id'] ) . '" data-zu-forum>' . esc_html( $b['t'] ) . '</a> <small>' . esc_html( self::name( $b['u'] ) ) . ', ' . self::datum( $b['d'] ) . ( ! empty( $b['privat'] ) ? ', 🔒 privat' : '' ) . ( $b['antworten'] ? ', ' . count( $b['antworten'] ) . ' Antwort(en)' : '' ) . '</small></li>';
+			}
+			$h .= '</ul>';
+		}
+
+		// Matrix.
+		$h .= '<h3>Wissensstand pro Mitglied</h3>';
+		if ( ! $leute ) {
+			$h .= '<p class="leer">Noch niemand hat den Wissensstand ausgefüllt. Weise die Mitglieder im Training oder in der WhatsApp-Gruppe auf den Reiter «🎯 Mein Wissensstand» hin.</p>';
+		} else {
+			$h .= '<div class="legende">';
+			foreach ( $stufen as $n => $s ) {
+				$h .= '<span><i style="background:' . esc_attr( $s[1] ) . '"></i>' . (int) $n . ' = ' . esc_html( $s[0] ) . '</span>';
+			}
+			$h .= '<span>⭐ möchte lernen</span></div><div class="scroll"><table class="matrix"><thead><tr><th class="name">Mitglied</th>';
+			foreach ( $themen as $t ) {
+				$h .= '<th class="v" title="' . esc_attr( $t['g'] . ': ' . $t['t'] ) . '"><span>' . esc_html( $t['t'] ) . '</span></th>';
+			}
+			$h .= '<th class="v"><span>Ø</span></th></tr></thead><tbody>';
+			foreach ( $leute as $p ) {
+				list( $s, $z ) = $daten[ $p->ID ];
+				$notiz         = (string) get_user_meta( $p->ID, self::META_NOTIZ, true );
+				$werte         = array_intersect_key( $s, $zahlen );
+				$h            .= '<tr><td class="name">' . esc_html( $p->display_name ) . '<br><small>' . self::datum( get_user_meta( $p->ID, self::META_DATUM, true ) ) . '</small>';
+				if ( '' !== $notiz ) {
+					$h .= ' <details class="nz"><summary title="Notiz anzeigen">📝</summary><div>' . self::text( $notiz ) . '</div></details>';
+				}
+				$h .= '</td>';
+				foreach ( $themen as $t ) {
+					$st = in_array( $t['id'], $z, true ) ? '⭐' : '';
+					if ( isset( $s[ $t['id'] ] ) && isset( $stufen[ (int) $s[ $t['id'] ] ] ) ) {
+						$sv = $stufen[ (int) $s[ $t['id'] ] ];
+						$h .= '<td class="c" style="background:' . esc_attr( $sv[1] ) . ';color:' . esc_attr( $sv[2] ) . '" title="' . esc_attr( $t['t'] . ': ' . $sv[0] ) . '">' . (int) $s[ $t['id'] ] . $st . '</td>';
+					} else {
+						$h .= '<td class="c l" title="' . esc_attr( $t['t'] . ': keine Angabe' ) . '">' . ( $st ? $st : '·' ) . '</td>';
+					}
+				}
+				$h .= '<td class="c avg">' . ( $werte ? esc_html( number_format( array_sum( $werte ) / count( $werte ), 1, '.', '' ) ) : '–' ) . '</td></tr>';
+			}
+			$h .= '</tbody></table></div>';
+		}
+
+		// Themen bearbeiten.
+		$h .= '<details class="neu" id="hkl-fo-themen"><summary>⚙️ Themenliste bearbeiten</summary>' . self::form_start( 'themen', 'hkl_forum_themen', 'ff' );
+		$h .= '<p class="hilfe">Eine Zeile pro Thema im Format <code>Gruppe | Thema</code>. Reihenfolge = Anzeige. Wird ein Thema umbenannt, gehen die bisherigen Einschätzungen dazu verloren, darum Themen lieber ergänzen als umbenennen.</p>';
+		$h .= '<textarea name="themen" rows="16" aria-label="Themen">' . esc_textarea( self::themen_text() ) . '</textarea>';
+		$h .= '<div class="knopf"><button class="gruen">💾 Themen speichern</button> <button class="rot" name="standard" value="1" formnovalidate onclick="return confirm(\'Themenliste auf die Vorlage zurücksetzen?\')">↺ Vorlage wiederherstellen</button></div></form></details>';
+		return $h;
+	}
+
+	public static function shortcode() {
+		if ( ! HKL_Bereich::ist_mitglied() ) {
+			return HKL_Bereich::login_hinweis();
+		}
+		$trainer = self::trainer();
+		$msg     = isset( $_GET['hkl_msg'] ) ? sanitize_key( $_GET['hkl_msg'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$tab     = isset( $_GET['hkl_tab'] ) ? sanitize_key( $_GET['hkl_tab'] ) : 'forum'; // phpcs:ignore WordPress.Security.NonceVerification
+		$tabs    = array( 'forum' => '💬 Vorschläge & Fragen', 'wissen' => '🎯 Mein Wissensstand' );
+		if ( $trainer ) {
+			$tabs['uebersicht'] = '📊 Trainerübersicht';
+		}
+		$tab  = isset( $tabs[ $tab ] ) ? $tab : 'forum';
+		$meld = array(
+			'fo_neu'     => array( 'Beitrag veröffentlicht.', true ),
+			'fo_antwort' => array( 'Antwort gespeichert.', true ),
+			'fo_status'  => array( 'Status geändert.', true ),
+			'fo_weg'     => array( 'Gelöscht.', true ),
+			'fo_wissen'  => array( 'Dein Wissensstand ist gespeichert. Danke!', true ),
+			'fo_themen'  => array( 'Themenliste gespeichert.', true ),
+			'fo_fehlt'   => array( 'Bitte die Pflichtfelder ausfüllen.', false ),
+		);
+
+		$h = '<div class="hkl-forum" id="hkl-forum"><style>
+.hkl-forum{color:#1f1f1f}.hkl-forum *{box-sizing:border-box}
+.hkl-forum .tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:2px solid #d4a017;margin:0 0 16px}
+.hkl-forum .tabs button{background:#f3f3f3!important;color:#1f1f1f!important;border:1px solid #ddd!important;border-bottom:0!important;border-radius:8px 8px 0 0;padding:8px 14px;cursor:pointer;font-size:.95em}
+.hkl-forum .tabs button.an{background:#1d2228!important;color:#fff!important;border-color:#1d2228!important}
+.hkl-forum .tab{display:none}.hkl-forum .tab.an{display:block}
+.hkl-forum .einl{background:#f6f8fa;border-radius:8px;padding:12px 14px;margin:0 0 14px;font-size:.95em;line-height:1.5}
+.hkl-forum .msg{background:#eef6ee;border:1px solid #b9dcb9;border-radius:6px;padding:8px 12px;margin-bottom:12px}.hkl-forum .msg.f{background:#fdecea;border-color:#f5c2c0}
+.hkl-forum .leer{color:#666;font-style:italic}.hkl-forum .hilfe{color:#555;font-size:.88em}
+.hkl-forum details.neu{background:#fff8e6;border:1px solid #f0d58a;border-radius:8px;padding:10px 12px;margin:0 0 16px}.hkl-forum details.neu>summary{cursor:pointer;font-weight:700}
+.hkl-forum .ff label{display:block;font-size:.85em;font-weight:600;margin:10px 0 3px}.hkl-forum .ff label.chk{font-weight:400}
+.hkl-forum input[type=text],.hkl-forum input:not([type]),.hkl-forum textarea,.hkl-forum select{width:100%;padding:7px 9px;border:1px solid #bbb;border-radius:6px;font:inherit;background:#fff;color:#1f1f1f}
+.hkl-forum textarea{min-height:80px}.hkl-forum form.inl select{width:auto;padding:3px 6px;font-size:.85em}
+.hkl-forum .typwahl{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px}.hkl-forum .typwahl label{font-size:1em!important;font-weight:400!important;margin:0!important}
+.hkl-forum .ff:not(.ist-frage) .nur-frage{display:none}
+.hkl-forum button{font:inherit}.hkl-forum .gruen,.hkl-forum .rot{border-radius:6px;padding:7px 14px;cursor:pointer;font-size:.92em;border:0}
+.hkl-forum .gruen{background:#2e7d32!important;color:#fff!important}.hkl-forum .rot{background:#fff!important;color:#c62828!important;border:1px solid #c62828!important}
+.hkl-forum .knopf{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}.hkl-forum .knopf.sticky{position:sticky;bottom:0;background:#fff;padding:10px 0;border-top:1px solid #eee}
+.hkl-forum .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.hkl-forum .chips button{background:#fff!important;color:#1f1f1f!important;border:1px solid #bbb!important;border-radius:16px;padding:4px 12px;font-size:.86em;cursor:pointer}
+.hkl-forum .chips button.an{background:#1d2228!important;color:#fff!important;border-color:#1d2228!important}
+.hkl-forum .karte{background:#fff;border:1px solid #e3e3e3;border-radius:10px;padding:12px 14px;margin:0 0 10px}.hkl-forum .karte:target{outline:3px solid #1565c0}
+.hkl-forum .karte.erl{opacity:.7}.hkl-forum .karte h4{margin:6px 0 2px;font-size:1.08em}
+.hkl-forum .k-kopf{display:flex;flex-wrap:wrap;gap:5px}.hkl-forum .bdg{font-size:.74em;padding:2px 8px;border-radius:10px;font-weight:600}
+.hkl-forum .meta{font-size:.8em;color:#666;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.hkl-forum .txt{margin:8px 0 0;line-height:1.5}
+.hkl-forum .aktionen{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.hkl-forum form.inl{display:inline;margin:0}
+.hkl-forum .stimme{background:#fff!important;color:#1f1f1f!important;border:1px solid #bbb!important;border-radius:16px;padding:3px 12px;cursor:pointer;font-size:.86em}
+.hkl-forum .stimme.an{background:#e3f2fd!important;border-color:#1565c0!important;color:#0d47a1!important}
+.hkl-forum .weg{background:none!important;border:0!important;cursor:pointer;color:#c62828!important;padding:2px 6px}.hkl-forum .weg.klein{font-size:.8em}
+.hkl-forum .antw{margin-top:8px}.hkl-forum .antw .a{border-left:3px solid #ddd;padding:4px 10px;margin:6px 0;font-size:.95em;line-height:1.5}.hkl-forum .antw .a.tr{border-color:#d4a017;background:#fffdf5}
+.hkl-forum .trn{background:#d4a017;color:#1d2228;font-size:.85em;padding:0 6px;border-radius:8px;font-weight:600}
+.hkl-forum details.antworten>summary{cursor:pointer;font-size:.86em;color:#1565c0;margin-top:4px}.hkl-forum details.antworten textarea{margin:6px 0;min-height:60px}
+.hkl-forum .legende{display:flex;flex-wrap:wrap;gap:12px;font-size:.84em;margin:0 0 12px}.hkl-forum .legende i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:4px;vertical-align:-2px;border:1px solid #ccc}
+.hkl-forum h3{margin:1.3em 0 .5em;font-size:1.08em;border-bottom:2px solid #d4a017;padding-bottom:4px}
+.hkl-forum .zeile{border-bottom:1px solid #eee;padding:8px 0;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.hkl-forum .zeile .th{flex:1 1 200px;font-size:.95em}.hkl-forum .zeile .stern{margin-left:auto}
+@media(max-width:600px){.hkl-forum .tabs{flex-wrap:nowrap;overflow-x:auto}.hkl-forum .tabs button{padding:7px 10px;font-size:.85em;white-space:nowrap}.hkl-forum .zeile .th{flex-basis:100%;font-weight:600}}
+.hkl-forum .stufen{display:flex;flex-wrap:wrap;gap:4px}.hkl-forum .stufen label{cursor:pointer}
+.hkl-forum .stufen input,.hkl-forum .stern input{position:absolute;opacity:0;width:1px;height:1px}
+.hkl-forum .stufen span{display:inline-block;padding:4px 9px;border:1px solid #ccc;border-radius:14px;font-size:.8em;background:#fff;color:#555;white-space:nowrap}
+.hkl-forum .stufen input:checked+span{background:var(--bg);color:var(--fg);border-color:var(--fg);font-weight:700}
+.hkl-forum .stufen input:focus-visible+span,.hkl-forum .stern input:focus-visible+span{outline:2px solid #1565c0}
+.hkl-forum .stern span{font-size:1.3em;filter:grayscale(1);opacity:.35;cursor:pointer}.hkl-forum .stern input:checked+span{filter:none;opacity:1}
+.hkl-forum label.notiz{display:block;font-weight:600;margin:18px 0 4px}
+.hkl-forum .kpi{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 8px}.hkl-forum .kpi div{flex:1;min-width:140px;background:#f6f8fa;border-radius:8px;padding:10px 12px;font-size:.85em;color:#555}.hkl-forum .kpi b{display:block;font-size:1.6em;color:#1d2228}
+.hkl-forum .scroll{overflow-x:auto}.hkl-forum table{border-collapse:collapse;width:100%;font-size:.88em}
+.hkl-forum .tab-th th,.hkl-forum .tab-th td{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:middle}.hkl-forum .tab-th th{cursor:pointer;white-space:nowrap;background:#f6f8fa}.hkl-forum .tab-th th:after{content:" ⇅";color:#aaa}.hkl-forum .tab-th .z{white-space:nowrap}
+.hkl-forum .tab-th small{color:#777}
+.hkl-forum .balken{display:inline-block;width:60px;height:8px;background:#eceff1;border-radius:4px;overflow:hidden;vertical-align:middle}.hkl-forum .balken i{display:block;height:100%;background:#2e7d32}
+.hkl-forum .matrix th.v{height:150px;vertical-align:bottom;padding:0 2px;font-weight:600}.hkl-forum .matrix th.v span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;font-size:.85em}
+.hkl-forum .matrix td.c{text-align:center;min-width:30px;border:1px solid #fff;font-weight:700;font-size:.85em;padding:4px 2px}.hkl-forum .matrix td.l{color:#bbb;background:#fafafa}.hkl-forum .matrix td.avg{background:#f6f8fa}
+.hkl-forum .matrix .name{text-align:left;white-space:nowrap;padding:4px 8px 4px 0;position:sticky;left:0;background:#fff;z-index:1}.hkl-forum .matrix td.name small{color:#888;font-weight:400}
+.hkl-forum details.nz{display:inline}.hkl-forum details.nz>summary{display:inline;cursor:pointer;list-style:none}.hkl-forum details.nz>summary::-webkit-details-marker{display:none}
+.hkl-forum details.nz[open]>div{position:absolute;z-index:5;max-width:320px;white-space:normal;background:#fff;border:1px solid #ccc;border-radius:8px;padding:8px 10px;box-shadow:0 4px 16px rgba(0,0,0,.15);font-weight:400}
+.hkl-forum ul.fragen{padding-left:18px}.hkl-forum ul.fragen li{margin:4px 0}
+</style>';
+		if ( isset( $meld[ $msg ] ) ) {
+			$h .= '<div class="msg' . ( $meld[ $msg ][1] ? '' : ' f' ) . '">' . esc_html( $meld[ $msg ][0] ) . '</div>';
+		}
+		$h .= '<div class="tabs" role="tablist">';
+		foreach ( $tabs as $k => $label ) {
+			$h .= '<button type="button" role="tab" data-tab="' . esc_attr( $k ) . '"' . ( $k === $tab ? ' class="an" aria-selected="true"' : ' aria-selected="false"' ) . '>' . esc_html( $label ) . '</button>';
+		}
+		$h .= '</div>';
+		$h .= '<section class="tab' . ( 'forum' === $tab ? ' an' : '' ) . '" id="hkl-fo-tab-forum" role="tabpanel">' . self::tab_forum() . '</section>';
+		$h .= '<section class="tab' . ( 'wissen' === $tab ? ' an' : '' ) . '" id="hkl-fo-tab-wissen" role="tabpanel">' . self::tab_wissen() . '</section>';
+		if ( $trainer ) {
+			$h .= '<section class="tab' . ( 'uebersicht' === $tab ? ' an' : '' ) . '" id="hkl-fo-tab-uebersicht" role="tabpanel">' . self::tab_uebersicht() . '</section>';
+		}
+		$h .= '<script>(function(){var r=document.getElementById("hkl-forum");'
+			. 'function zeige(t){r.querySelectorAll(".tabs button").forEach(function(b){var an=b.dataset.tab===t;b.classList.toggle("an",an);b.setAttribute("aria-selected",an);});r.querySelectorAll(".tab").forEach(function(x){x.classList.toggle("an",x.id==="hkl-fo-tab-"+t);});try{var u=new URL(location.href);u.searchParams.set("hkl_tab",t);u.searchParams.delete("hkl_msg");history.replaceState(null,"",u.pathname+u.search);}catch(e){}}'
+			. 'r.querySelectorAll(".tabs button").forEach(function(b){b.addEventListener("click",function(){zeige(b.dataset.tab);});});'
+			. 'r.querySelectorAll("[data-zu-forum]").forEach(function(a){a.addEventListener("click",function(){zeige("forum");});});'
+			// Formular: Häkchen «privat» nur bei Fragen.
+			. 'r.querySelectorAll("form.ff").forEach(function(f){f.querySelectorAll("input[name=typ]").forEach(function(i){i.addEventListener("change",function(){f.classList.toggle("ist-frage",f.querySelector("input[name=typ]:checked").value==="frage");});});});'
+			// Filter im Forum.
+			. 'var fl="";function filt(){var n=0;r.querySelectorAll(".liste .karte").forEach(function(k){var ok=!fl||k.dataset.typ===fl||(fl==="offen"&&k.dataset.status!=="erledigt");k.hidden=!ok;if(ok)n++;});var l=document.getElementById("hkl-fo-leer");if(l)l.hidden=n>0;}'
+			. 'r.querySelectorAll(".chips button").forEach(function(b){b.addEventListener("click",function(){fl=b.dataset.f;r.querySelectorAll(".chips button").forEach(function(x){x.classList.toggle("an",x===b);});filt();});});'
+			// Stufe nochmals anklicken = Auswahl aufheben.
+			. 'r.querySelectorAll(".stufen input").forEach(function(i){i.parentNode.addEventListener("mousedown",function(){i.dataset.war=i.checked?"1":"";});i.addEventListener("click",function(){if(i.dataset.war){i.checked=false;i.dataset.war="";}});});'
+			// Sortierbare Tabelle.
+			. 'r.querySelectorAll("table.sortierbar").forEach(function(t){t.querySelectorAll("th").forEach(function(th,ix){var auf=th.dataset.s==="n";th.addEventListener("click",function(){auf=!auf;var tb=t.tBodies[0],z=Array.prototype.slice.call(tb.rows);z.sort(function(a,b){var x=a.cells[ix].dataset.v,y=b.cells[ix].dataset.v;var c=th.dataset.s==="n"?(parseFloat(x)-parseFloat(y)):x.localeCompare(y,"de");return auf?c:-c;});z.forEach(function(row){tb.appendChild(row);});});});});'
+			. '})();</script>';
+		return $h . '</div>';
+	}
+}
