@@ -19,7 +19,7 @@ class HKL_Forum {
 
 	public static function init() {
 		add_shortcode( 'hkl_forum', array( __CLASS__, 'shortcode' ) );
-		foreach ( array( 'beitrag', 'antwort', 'stimme', 'status', 'loeschen', 'wissen', 'themen' ) as $a ) {
+		foreach ( array( 'beitrag', 'antwort', 'stimme', 'status', 'loeschen', 'wissen', 'themen', 'thema' ) as $a ) {
 			add_action( 'admin_post_hkl_forum_' . $a, array( __CLASS__, 'handle_' . $a ) );
 		}
 	}
@@ -27,6 +27,11 @@ class HKL_Forum {
 	/** Trainerteam: Trainingsverwaltung (Vorstand) oder Administrator. */
 	public static function trainer() {
 		return current_user_can( HKL_Trainings::CAP_VERW ) || current_user_can( 'manage_options' );
+	}
+
+	/** Vorstand (Trainerteam, Kassier, Shop): darf Themen und Kapitel verwalten. */
+	public static function vorstand() {
+		return self::trainer() || ( class_exists( 'HKL_Compendium' ) && HKL_Compendium::darf() );
 	}
 
 	/** Stufen der Selbsteinschätzung. */
@@ -54,12 +59,7 @@ class HKL_Forum {
 	/** Grundbestand an Themen, gegliedert in Gruppen. */
 	public static function standard_themen() {
 		$l = array(
-			'Grundlagen'         => array( 'Sicherheit und Ausrüstung', 'Stand und Schritte', 'Distanz (Mensur)', 'Timing (Vor, Nach, Indes)' ),
-			'Huten'              => array( 'Die vier Huten (Vom Tag, Ochs, Pflug, Alber)', 'Weitere Huten (Langort, Nebenhut, Schrankhut)' ),
-			'Häue'               => array( 'Ober- und Unterhäue', 'Zornhau', 'Krumphau', 'Zwerchhau', 'Schielhau', 'Scheitelhau' ),
-			'Bindung und Stücke' => array( 'Fühlen (Schwech und Sterck)', 'Abnehmen, Durchwechseln, Zucken', 'Winden', 'Duplieren und Mutieren', 'Abschneiden und Hende drücken' ),
-			'Weitere Fechtarten' => array( 'Halbschwert', 'Ringen am Schwert', 'Langes Messer' ),
-			'Freifechten'        => array( 'Sparring', 'Turnierfechten' ),
+			'Meisterhäue' => array( 'Zornhau', 'Krumphau', 'Zwerchhau', 'Schielhau', 'Scheitelhau' ),
 		);
 		$out = array();
 		foreach ( $l as $g => $themen ) {
@@ -71,6 +71,11 @@ class HKL_Forum {
 	}
 
 	public static function themen() {
+		// Version 2.24: Themenliste einmalig auf die fünf Meisterhäue zurücksetzen.
+		if ( ! get_option( 'hkl_forum_themen_v2' ) ) {
+			delete_option( self::OPT_THEMEN );
+			update_option( 'hkl_forum_themen_v2', '1', false );
+		}
 		$t = get_option( self::OPT_THEMEN, null );
 		return is_array( $t ) && $t ? $t : self::standard_themen();
 	}
@@ -289,12 +294,12 @@ class HKL_Forum {
 
 	public static function handle_themen() {
 		$p = self::pruefen( 'hkl_forum_themen' );
-		if ( ! self::trainer() ) {
+		if ( ! self::vorstand() ) {
 			wp_die( 'Keine Berechtigung.', '', array( 'response' => 403 ) );
 		}
-		if ( ! empty( $p['standard'] ) ) {
-			delete_option( self::OPT_THEMEN );
-			self::zurueck( 'fo_themen', 'uebersicht', 'hkl-fo-themen' );
+		$alt = array();
+		foreach ( self::themen() as $t ) {
+			$alt[ $t['t'] ] = $t['id'];
 		}
 		$neu  = array();
 		$ids  = array();
@@ -303,7 +308,7 @@ class HKL_Forum {
 			$teile = array_map( 'trim', explode( '|', $z, 2 ) );
 			$t     = sanitize_text_field( isset( $teile[1] ) ? $teile[1] : $teile[0] );
 			$g     = isset( $teile[1] ) ? sanitize_text_field( $teile[0] ) : 'Weitere Themen';
-			$id    = sanitize_title( $t );
+			$id    = isset( $alt[ $t ] ) ? $alt[ $t ] : sanitize_title( $t );
 			if ( '' === $t || '' === $id || in_array( $id, $ids, true ) ) {
 				continue;
 			}
@@ -316,12 +321,102 @@ class HKL_Forum {
 		self::zurueck( $neu ? 'fo_themen' : 'fo_fehlt', 'uebersicht', 'hkl-fo-themen' );
 	}
 
+	/** Einzelnes Thema oder Kapitel hinzufügen, umbenennen, verschieben oder löschen (Vorstand). */
+	public static function handle_thema() {
+		$p = self::pruefen( 'hkl_forum_themen' );
+		if ( ! self::vorstand() ) {
+			wp_die( 'Keine Berechtigung.', '', array( 'response' => 403 ) );
+		}
+		$liste = self::themen();
+		$modus = ! empty( $p['loeschen'] ) ? 'loeschen' : ( isset( $p['modus'] ) ? sanitize_key( $p['modus'] ) : '' );
+		$id    = isset( $p['id'] ) ? sanitize_key( $p['id'] ) : '';
+		$t     = isset( $p['t'] ) ? sanitize_text_field( $p['t'] ) : '';
+		$g     = isset( $p['g'] ) ? sanitize_text_field( $p['g'] ) : '';
+		$anker = 'hkl-fo-tab-wissen';
+		$msg   = 'fo_themen';
+
+		if ( 'loeschen' === $modus ) {
+			$liste = array_values( array_filter( $liste, function ( $x ) use ( $id ) { return $x['id'] !== $id; } ) );
+			if ( ! $liste ) {
+				self::zurueck( 'fo_letztes', 'wissen', $anker );
+			}
+			$msg = 'fo_thema_weg';
+		} elseif ( 'kapitel' === $modus ) {
+			$alt = isset( $p['alt'] ) ? sanitize_text_field( $p['alt'] ) : '';
+			if ( '' === $g ) {
+				self::zurueck( 'fo_fehlt', 'wissen', $anker );
+			}
+			foreach ( $liste as &$x ) {
+				if ( $x['g'] === $alt ) {
+					$x['g'] = $g;
+				}
+			}
+			unset( $x );
+		} elseif ( 'speichern' === $modus ) {
+			if ( '' === $t || '' === $g ) {
+				self::zurueck( 'fo_fehlt', 'wissen', $anker );
+			}
+			foreach ( $liste as $i => $x ) {
+				if ( $x['id'] === $id ) {
+					$wechsel = $x['g'] !== $g;
+					$liste[ $i ]['t'] = $t;
+					$liste[ $i ]['g'] = $g;
+					if ( $wechsel ) {
+						// Ans Ende des neuen Kapitels verschieben.
+						$neu = $liste[ $i ];
+						unset( $liste[ $i ] );
+						$liste = self::einfuegen( array_values( $liste ), $neu );
+					}
+					break;
+				}
+			}
+			$anker = 'hkl-fo-l-' . $id;
+		} elseif ( 'neu' === $modus ) {
+			if ( '' === $t || '' === $g ) {
+				self::zurueck( 'fo_fehlt', 'wissen', $anker );
+			}
+			$ids  = wp_list_pluck( $liste, 'id' );
+			$base = sanitize_title( $t );
+			$base = '' !== $base ? $base : 'thema';
+			$nid  = $base;
+			for ( $n = 2; in_array( $nid, $ids, true ); $n++ ) {
+				$nid = $base . '-' . $n;
+			}
+			$liste = self::einfuegen( $liste, array( 'id' => $nid, 't' => $t, 'g' => $g ) );
+			$anker = 'hkl-fo-l-' . $nid;
+			$msg   = 'fo_thema_neu';
+		}
+		update_option( self::OPT_THEMEN, array_values( $liste ), false );
+		self::zurueck( $msg, 'wissen', $anker );
+	}
+
+	/** Fügt ein Thema am Ende seines Kapitels ein (neues Kapitel: ganz am Schluss). */
+	private static function einfuegen( $liste, $neu ) {
+		$pos = null;
+		foreach ( $liste as $i => $x ) {
+			if ( $x['g'] === $neu['g'] ) {
+				$pos = $i + 1;
+			}
+		}
+		if ( null === $pos ) {
+			$liste[] = $neu;
+			return $liste;
+		}
+		array_splice( $liste, $pos, 0, array( $neu ) );
+		return $liste;
+	}
+
 	/* ------------------------------------------------------------------ *
 	 * Darstellung
 	 * ------------------------------------------------------------------ */
 
 	private static function form_start( $action, $nonce = 'hkl_forum', $klasse = '' ) {
 		return '<form method="post" class="' . esc_attr( $klasse ) . '" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="hkl_forum_' . esc_attr( $action ) . '">' . wp_nonce_field( $nonce, '_wpnonce', true, false );
+	}
+
+	/** Leeres Formular für die Themenverwaltung; die Felder stehen per form-Attribut im Wissensstand-Formular. */
+	private static function thema_form( $fid, $modus ) {
+		return '<form id="' . esc_attr( $fid ) . '" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" hidden><input type="hidden" name="action" value="hkl_forum_thema"><input type="hidden" name="modus" value="' . esc_attr( $modus ) . '">' . wp_nonce_field( 'hkl_forum_themen', '_wpnonce', false, false );
 	}
 
 	private static function datum( $ts ) {
@@ -466,11 +561,29 @@ class HKL_Forum {
 			$h .= '<span><i style="background:' . esc_attr( $s[1] ) . '"></i>' . esc_html( $s[0] ) . '</span>';
 		}
 		$h .= '<span>⭐ möchte ich lernen</span></div>';
+		$vs     = self::vorstand();
+		$extra  = '';
+		$kapitel = array_values( array_unique( wp_list_pluck( self::themen(), 'g' ) ) );
+		if ( $vs ) {
+			$h .= '<p class="hilfe">✏️ Als Vorstand kannst du hier Themen und Kapitel hinzufügen, umbenennen und löschen. Umbenennen behält die bisherigen Einschätzungen der Mitglieder.</p>';
+			$extra .= '<datalist id="hkl-fo-kap">';
+			foreach ( $kapitel as $k ) {
+				$extra .= '<option value="' . esc_attr( $k ) . '">';
+			}
+			$extra .= '</datalist>';
+		}
 		$h .= self::form_start( 'wissen', 'hkl_forum_wissen', 'wf' );
 		$gruppe = null;
-		foreach ( self::themen() as $t ) {
+		$themen = self::themen();
+		foreach ( $themen as $i => $t ) {
 			if ( $t['g'] !== $gruppe ) {
-				$h     .= ( null !== $gruppe ? '</div>' : '' ) . '<h3>' . esc_html( $t['g'] ) . '</h3><div class="gr">';
+				$h     .= ( null !== $gruppe ? '</div>' : '' ) . '<h3>' . esc_html( $t['g'] );
+				if ( $vs ) {
+					$fid    = 'hkl-fo-k-' . md5( $t['g'] );
+					$extra .= self::thema_form( $fid, 'kapitel' ) . '<input type="hidden" name="alt" value="' . esc_attr( $t['g'] ) . '"></form>';
+					$h     .= ' <details class="vs-ed"><summary title="Kapitel umbenennen">✏️</summary><div class="vs-box"><label>Kapitel umbenennen<input name="g" form="' . $fid . '" value="' . esc_attr( $t['g'] ) . '" required></label><div class="knopf"><button class="gruen" form="' . $fid . '">💾 Speichern</button></div></div></details>';
+				}
+				$h     .= '</h3><div class="gr">';
 				$gruppe = $t['g'];
 			}
 			$v  = isset( $stand[ $t['id'] ] ) ? (int) $stand[ $t['id'] ] : null;
@@ -478,12 +591,28 @@ class HKL_Forum {
 			foreach ( $stufen as $n => $s ) {
 				$h .= '<label style="--bg:' . esc_attr( $s[1] ) . ';--fg:' . esc_attr( $s[2] ) . '"><input type="radio" name="stand[' . esc_attr( $t['id'] ) . ']" value="' . (int) $n . '"' . checked( $v, $n, false ) . '><span>' . esc_html( $s[0] ) . '</span></label>';
 			}
-			$h .= '</div><label class="stern" title="Möchte ich lernen"><input type="checkbox" name="ziel[' . esc_attr( $t['id'] ) . ']" value="1"' . checked( in_array( $t['id'], $ziel, true ), true, false ) . '><span>⭐</span></label></div>';
+			$h .= '</div><label class="stern" title="Möchte ich lernen"><input type="checkbox" name="ziel[' . esc_attr( $t['id'] ) . ']" value="1"' . checked( in_array( $t['id'], $ziel, true ), true, false ) . '><span>⭐</span></label>';
+			if ( $vs ) {
+				$fid    = 'hkl-fo-t-' . $t['id'];
+				$extra .= self::thema_form( $fid, 'speichern' ) . '<input type="hidden" name="id" value="' . esc_attr( $t['id'] ) . '"></form>';
+				$h     .= '<details class="vs-ed"><summary title="Thema bearbeiten">✏️</summary><div class="vs-box"><label>Thema<input name="t" form="' . $fid . '" value="' . esc_attr( $t['t'] ) . '" required></label><label>Kapitel<input name="g" form="' . $fid . '" list="hkl-fo-kap" value="' . esc_attr( $t['g'] ) . '" required></label><div class="knopf"><button class="gruen" form="' . $fid . '">💾 Speichern</button><button class="rot" form="' . $fid . '" name="loeschen" value="1" formnovalidate onclick="return confirm(\'Thema «' . esc_js( $t['t'] ) . '» löschen? Die Einschätzungen dazu werden nicht mehr angezeigt.\')">🗑 Löschen</button></div></div></details>';
+			}
+			$h .= '</div>';
+			$letztes = ! isset( $themen[ $i + 1 ] ) || $themen[ $i + 1 ]['g'] !== $t['g'];
+			if ( $vs && $letztes ) {
+				$fid    = 'hkl-fo-n-' . md5( $t['g'] );
+				$extra .= self::thema_form( $fid, 'neu' ) . '<input type="hidden" name="g" value="' . esc_attr( $t['g'] ) . '"></form>';
+				$h     .= '<details class="vs-neu"><summary>➕ Thema zu «' . esc_html( $t['g'] ) . '» hinzufügen</summary><div class="vs-box"><label>Neues Thema<input name="t" form="' . $fid . '" required placeholder="z. B. Absetzen"></label><div class="knopf"><button class="gruen" form="' . $fid . '">➕ Hinzufügen</button></div></div></details>';
+			}
 		}
 		$h .= ( null !== $gruppe ? '</div>' : '' );
+		if ( $vs ) {
+			$extra .= self::thema_form( 'hkl-fo-kap-neu', 'neu' ) . '</form>';
+			$h     .= '<details class="vs-neu kap"><summary>➕ Neues Kapitel</summary><div class="vs-box"><label>Name des Kapitels<input name="g" form="hkl-fo-kap-neu" required placeholder="z. B. Huten"></label><label>Erstes Thema darin<input name="t" form="hkl-fo-kap-neu" required placeholder="z. B. Vom Tag"></label><div class="knopf"><button class="gruen" form="hkl-fo-kap-neu">➕ Kapitel anlegen</button></div></div></details>';
+		}
 		$h .= '<label class="notiz" for="hkl-fo-notiz">Notizen, Ziele und Fragen an das Trainerteam <small>optional, nur für dich und das Trainerteam</small></label><textarea id="hkl-fo-notiz" name="notiz" placeholder="z. B. Ich möchte im Frühling an mein erstes Turnier. Beim Winden verstehe ich nicht, wann ich welche Seite nehme.">' . esc_textarea( (string) get_user_meta( $uid, self::META_NOTIZ, true ) ) . '</textarea>';
 		$h .= '<div class="knopf sticky"><button class="gruen">💾 Wissensstand speichern</button></div></form>';
-		return $h;
+		return $h . $extra;
 	}
 
 	private static function tab_uebersicht() {
@@ -589,7 +718,7 @@ class HKL_Forum {
 		$h .= '<details class="neu" id="hkl-fo-themen"><summary>⚙️ Themenliste bearbeiten</summary>' . self::form_start( 'themen', 'hkl_forum_themen', 'ff' );
 		$h .= '<p class="hilfe">Eine Zeile pro Thema im Format <code>Gruppe | Thema</code>. Reihenfolge = Anzeige. Wird ein Thema umbenannt, gehen die bisherigen Einschätzungen dazu verloren, darum Themen lieber ergänzen als umbenennen.</p>';
 		$h .= '<textarea name="themen" rows="16" aria-label="Themen">' . esc_textarea( self::themen_text() ) . '</textarea>';
-		$h .= '<div class="knopf"><button class="gruen">💾 Themen speichern</button> <button class="rot" name="standard" value="1" formnovalidate onclick="return confirm(\'Themenliste auf die Vorlage zurücksetzen?\')">↺ Vorlage wiederherstellen</button></div></form></details>';
+		$h .= '<div class="knopf"><button class="gruen">💾 Themen speichern</button></div></form></details>';
 		return $h;
 	}
 
@@ -612,6 +741,9 @@ class HKL_Forum {
 			'fo_weg'     => array( 'Gelöscht.', true ),
 			'fo_wissen'  => array( 'Dein Wissensstand ist gespeichert. Danke!', true ),
 			'fo_themen'  => array( 'Themenliste gespeichert.', true ),
+			'fo_thema_neu' => array( 'Thema hinzugefügt.', true ),
+			'fo_thema_weg' => array( 'Thema gelöscht.', true ),
+			'fo_letztes' => array( 'Das letzte Thema kann nicht gelöscht werden.', false ),
 			'fo_fehlt'   => array( 'Bitte die Pflichtfelder ausfüllen.', false ),
 		);
 
@@ -669,6 +801,10 @@ class HKL_Forum {
 .hkl-forum .matrix .name{text-align:left;white-space:nowrap;padding:4px 8px 4px 0;position:sticky;left:0;background:#fff;z-index:1}.hkl-forum .matrix td.name small{color:#888;font-weight:400}
 .hkl-forum details.nz{display:inline}.hkl-forum details.nz>summary{display:inline;cursor:pointer;list-style:none}.hkl-forum details.nz>summary::-webkit-details-marker{display:none}
 .hkl-forum details.nz[open]>div{position:absolute;z-index:5;max-width:320px;white-space:normal;background:#fff;border:1px solid #ccc;border-radius:8px;padding:8px 10px;box-shadow:0 4px 16px rgba(0,0,0,.15);font-weight:400}
+.hkl-forum details.vs-ed{display:inline-block;position:relative;font-size:.9rem;font-weight:400}.hkl-forum details.vs-ed>summary{list-style:none;cursor:pointer;opacity:.55;padding:0 4px}.hkl-forum details.vs-ed>summary::-webkit-details-marker{display:none}.hkl-forum details.vs-ed[open]>summary{opacity:1}
+.hkl-forum .vs-box{background:#fff8e6;border:1px solid #f0d58a;border-radius:8px;padding:8px 10px;margin-top:4px}.hkl-forum details.vs-ed .vs-box{position:absolute;right:0;z-index:5;width:300px;box-shadow:0 4px 16px rgba(0,0,0,.15)}.hkl-forum h3 details.vs-ed .vs-box{left:0;right:auto}
+.hkl-forum .vs-box label{display:block;font-size:.85em;font-weight:600;margin:4px 0}.hkl-forum .vs-box input{margin-top:2px}
+.hkl-forum details.vs-neu{margin:6px 0 4px}.hkl-forum details.vs-neu>summary{cursor:pointer;font-size:.86em;color:#1565c0}.hkl-forum details.vs-neu .vs-box{max-width:420px}.hkl-forum details.vs-neu.kap{margin-top:16px}.hkl-forum details.vs-neu.kap>summary{font-weight:700}
 .hkl-forum ul.fragen{padding-left:18px}.hkl-forum ul.fragen li{margin:4px 0}
 </style>';
 		if ( isset( $meld[ $msg ] ) ) {
