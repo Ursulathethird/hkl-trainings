@@ -224,6 +224,13 @@ class HKL_Willkommen {
 	 * Mitgliederbereich
 	 * ------------------------------------------------------------------ */
 
+	const META_MENUE_AUS = 'hkl_whatsapp_menue_aus';
+
+	/** Hat das Mitglied den WhatsApp-Eintrag im Menü ausgeblendet? */
+	public static function im_menue_aus( $uid = 0 ) {
+		return (bool) get_user_meta( $uid ? $uid : get_current_user_id(), self::META_MENUE_AUS, true );
+	}
+
 	/** Kasten für «Mein Konto». */
 	public static function kasten() {
 		$link = self::link();

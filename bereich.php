@@ -247,7 +247,7 @@ final class HKL_Bereich {
 				$m[] = array( 'url' => get_permalink( $p ), 'text' => get_the_title( $p ), 'id' => (int) $p->ID );
 			}
 		}
-		if ( is_user_logged_in() && class_exists( 'HKL_Willkommen' ) && HKL_Willkommen::link() ) {
+		if ( is_user_logged_in() && class_exists( 'HKL_Willkommen' ) && HKL_Willkommen::link() && ! HKL_Willkommen::im_menue_aus() ) {
 			$m[] = array( 'url' => HKL_Willkommen::link(), 'text' => '💬 WhatsApp', 'id' => 0, 'extern' => true );
 		}
 		if ( current_user_can( HKL_Trainings::CAP_VERW ) || current_user_can( 'edit_posts' ) ) {
