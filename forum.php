@@ -457,28 +457,83 @@ class HKL_Forum {
 		return '<span class="bdg" style="background:' . esc_attr( $bg ) . ';color:' . esc_attr( $fg ) . '">' . esc_html( $text ) . '</span>';
 	}
 
-	/** Link zum passenden Compendium-Begriff (gleicher Name, Klammerzusätze ignoriert) oder ''. */
-	private static function compendium_link( $titel ) {
+	/** Passender Compendium-Eintrag (gleicher Name, Klammerzusätze ignoriert) inkl. Link, oder null. */
+	private static function compendium_eintrag( $titel ) {
 		static $index = null;
 		if ( null === $index ) {
 			$index = array();
-			$url   = class_exists( 'HKL_Compendium' ) ? HKL_Bereich::seite_url( 'compendium' ) : '';
+			$url   = class_exists( 'HKL_Compendium' ) ? ( method_exists( 'HKL_Compendium', 'url' ) ? HKL_Compendium::url() : HKL_Bereich::seite_url( 'compendium' ) ) : '';
 			if ( $url ) {
 				foreach ( HKL_Compendium::eintraege() as $e ) {
+					$e['url'] = $url . '#hkl-c-' . $e['id'];
 					foreach ( self::schluessel( $e['b'] ) as $k ) {
 						if ( ! isset( $index[ $k ] ) ) {
-							$index[ $k ] = $url . '#hkl-c-' . $e['id'];
+							$index[ $k ] = $e;
 						}
 					}
 				}
 			}
 		}
-		foreach ( self::schluessel( $titel ) as $k ) {
+		$suche = self::schluessel( $titel );
+		foreach ( $suche as $k ) {
 			if ( isset( $index[ $k ] ) ) {
 				return $index[ $k ];
 			}
 		}
-		return '';
+		// Ähnliche Begriffe: Teilwörter (z. B. «Zornhau-Varianten» → Zornhau) oder kleine Schreibunterschiede
+		// (z. B. «Hände drücken» → Hende drücken). Der beste Treffer gewinnt.
+		$best  = null;
+		$punkte = 0;
+		foreach ( $index as $k => $e ) {
+			foreach ( $suche as $q ) {
+				$p = self::aehnlichkeit( $q, $k );
+				if ( $p > $punkte ) {
+					$punkte = $p;
+					$best   = $e;
+				}
+			}
+		}
+		return $punkte >= 70 ? $best : null;
+	}
+
+	/** Ähnlichkeit zweier Begriffe von 0 bis 100. */
+	private static function aehnlichkeit( $a, $b ) {
+		$a = self::normal( $a );
+		$b = self::normal( $b );
+		if ( '' === $a || '' === $b ) {
+			return 0;
+		}
+		// Ganzer Begriff steckt im anderen (mind. 4 Zeichen).
+		if ( min( strlen( $a ), strlen( $b ) ) >= 4 && ( false !== strpos( $a, $b ) || false !== strpos( $b, $a ) ) ) {
+			return 90 - abs( strlen( $a ) - strlen( $b ) ) / 2;
+		}
+		// Einzelne Wörter (mind. 5 Zeichen), die gleich oder fast gleich sind.
+		// Allgemeine Wörter wie «Schwert» zählen nicht, sonst passt «Winden am Schwert» zu «Ringen am Schwert».
+		$allg = array( 'schwert', 'schwerts', 'schwertes', 'messer', 'messers', 'langes', 'lange', 'langen', 'kurze', 'kurzen', 'oben', 'unten', 'gegen', 'aller', 'alles' );
+		$nimm = function ( $t ) use ( $allg ) {
+			return array_filter( explode( ' ', $t ), function ( $x ) use ( $allg ) { return strlen( $x ) >= 5 && ! in_array( $x, $allg, true ); } );
+		};
+		$wort = 0;
+		foreach ( $nimm( $a ) as $x ) {
+			foreach ( $nimm( $b ) as $y ) {
+				similar_text( $x, $y, $pz );
+				if ( $x === $y || $pz >= 85 ) {
+					$wort += $x === $y ? 75 : 70;
+				}
+			}
+		}
+		$wort = $wort ? min( 89, $wort ) : 0;
+		$ra = implode( ' ', array_diff( explode( ' ', $a ), $allg, array( 'am', 'an', 'im', 'in', 'mit', 'und', 'der', 'die', 'das', 'vom', 'zum' ) ) );
+		$rb = implode( ' ', array_diff( explode( ' ', $b ), $allg, array( 'am', 'an', 'im', 'in', 'mit', 'und', 'der', 'die', 'das', 'vom', 'zum' ) ) );
+		similar_text( $ra, $rb, $ganz );
+		return max( $wort, $ganz >= 82 ? (int) $ganz : 0 );
+	}
+
+	/** Klein, ohne Umlaute/Akzente, nur Buchstaben und Leerzeichen. */
+	private static function normal( $x ) {
+		$x = strtr( mb_strtolower( $x ), array( 'ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'ß' => 'ss' ) );
+		$x = remove_accents( $x );
+		return trim( preg_replace( '/\s+/', ' ', preg_replace( '/[^a-z ]+/', ' ', $x ) ) );
 	}
 
 	/** Vergleichsschlüssel: ganzer Name ohne Klammern sowie der Inhalt der Klammern, klein geschrieben. */
@@ -492,9 +547,15 @@ class HKL_Forum {
 		return array_filter( $k );
 	}
 
+	/** 📖-Knopf: öffnet die Erklärung aus dem Compendium in einem kleinen Fenster auf derselben Seite. */
 	private static function comp_knopf( $titel ) {
-		$l = self::compendium_link( $titel );
-		return $l ? ' <a class="comp" href="' . esc_url( $l ) . '" title="Im Compendium nachschlagen" aria-label="' . esc_attr( $titel ) . ' im Compendium nachschlagen">📖</a>' : '';
+		$e = self::compendium_eintrag( $titel );
+		if ( ! $e ) {
+			return '';
+		}
+		return ' <button type="button" class="comp" data-b="' . esc_attr( $e['b'] ) . '" data-k="' . esc_attr( $e['k'] ) . '" data-e="' . esc_attr( $e['e'] ) . '" data-url="' . esc_url( $e['url'] ) . '"'
+			. ( ! empty( $e['bild'] ) ? ' data-bild="' . esc_url( $e['bild'] ) . '"' : '' ) . ( ! empty( $e['link'] ) ? ' data-link="' . esc_url( $e['link'] ) . '"' : '' )
+			. ' title="Im Compendium nachschlagen" aria-label="' . esc_attr( $titel ) . ' im Compendium nachschlagen">📖</button>';
 	}
 
 	private static function thema_name( $id ) {
@@ -877,7 +938,12 @@ class HKL_Forum {
 .hkl-forum .vs-box{background:#fff8e6;border:1px solid #f0d58a;border-radius:8px;padding:8px 10px;margin-top:4px}.hkl-forum details.vs-ed .vs-box{position:absolute;right:0;z-index:5;width:300px;box-shadow:0 4px 16px rgba(0,0,0,.15)}.hkl-forum h3 details.vs-ed .vs-box{left:0;right:auto}
 .hkl-forum .vs-box label{display:block;font-size:.85em;font-weight:600;margin:4px 0}.hkl-forum .vs-box input{margin-top:2px}
 .hkl-forum details.vs-neu{margin:6px 0 4px}.hkl-forum details.vs-neu>summary{cursor:pointer;font-size:.86em;color:#1565c0}.hkl-forum details.vs-neu .vs-box{max-width:420px}.hkl-forum details.vs-neu.kap{margin-top:16px}.hkl-forum details.vs-neu.kap>summary{font-weight:700}
-.hkl-forum a.comp{display:inline-flex;align-items:center;justify-content:center;width:26px;height:22px;margin-left:4px;border:1px solid #ccc;border-radius:11px;background:#f6f6f6;font-size:.78em;text-decoration:none!important;vertical-align:1px}.hkl-forum a.comp:hover{background:#e8f0fb;border-color:#1565c0}
+.hkl-forum button.comp{display:inline-flex;padding:0;cursor:pointer;color:inherit;align-items:center;justify-content:center;width:26px;height:22px;margin-left:4px;border:1px solid #ccc;border-radius:11px;background:#f6f6f6;font-size:.78em;text-decoration:none!important;vertical-align:1px}.hkl-forum button.comp:hover{background:#e8f0fb;border-color:#1565c0}
+.hkl-forum dialog.cdlg{border:0;border-radius:12px;padding:0;width:min(92vw,440px);box-shadow:0 10px 40px rgba(0,0,0,.35);color:#1f1f1f;background:#fff}.hkl-forum dialog.cdlg::backdrop{background:rgba(0,0,0,.45)}
+.hkl-forum .cdlg .kopf{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:14px 16px 6px}.hkl-forum .cdlg h4{margin:0;font-size:1.1em}.hkl-forum .cdlg small{color:#777}
+.hkl-forum .cdlg .zu{background:#f3f3f3!important;color:#1f1f1f!important;border:0;border-radius:14px;padding:3px 10px;cursor:pointer}
+.hkl-forum .cdlg .inh{padding:0 16px 14px;line-height:1.55}.hkl-forum .cdlg img{display:block;max-width:100%;max-height:45vh;margin:8px auto 0;border-radius:6px}
+.hkl-forum .cdlg .fuss{display:flex;gap:12px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid #eee;font-size:.88em}
 .hkl-forum ul.fragen{padding-left:18px}.hkl-forum ul.fragen li{margin:4px 0}
 </style>';
 		if ( isset( $meld[ $msg ] ) ) {
@@ -895,7 +961,11 @@ class HKL_Forum {
 		if ( $trainer ) {
 			$h .= '<section class="tab' . ( 'uebersicht' === $tab ? ' an' : '' ) . '" id="hkl-fo-tab-uebersicht" role="tabpanel">' . self::tab_uebersicht() . '</section>';
 		}
+		$h .= '<dialog class="cdlg" id="hkl-fo-cdlg" aria-labelledby="hkl-fo-cdlg-t"><div class="kopf"><div><h4 id="hkl-fo-cdlg-t"></h4><small></small></div><button type="button" class="zu" autofocus>✕</button></div><div class="inh"><p></p><img alt="" referrerpolicy="no-referrer" loading="lazy" hidden></div><div class="fuss"><a class="vid" target="_blank" rel="noopener" hidden>▶️ Video / Link</a><a class="ganz">📖 Im Compendium öffnen</a></div></dialog>';
 		$h .= '<script>(function(){var r=document.getElementById("hkl-forum");'
+			// Compendium-Fenster.
+			. 'var cd=document.getElementById("hkl-fo-cdlg");if(cd){cd.querySelector(".zu").addEventListener("click",function(){cd.close();});cd.addEventListener("click",function(e){if(e.target===cd)cd.close();});'
+			. 'r.querySelectorAll("button.comp").forEach(function(b){b.addEventListener("click",function(e){e.preventDefault();var d=b.dataset;cd.querySelector("h4").textContent=d.b;cd.querySelector("small").textContent=d.k;cd.querySelector(".inh p").textContent=d.e;var im=cd.querySelector("img");im.hidden=!d.bild;if(d.bild){im.src=d.bild;im.alt=d.b;}else{im.removeAttribute("src");}var v=cd.querySelector(".vid");v.hidden=!d.link;if(d.link)v.href=d.link;cd.querySelector(".ganz").href=d.url;cd.showModal();});});}'
 			. 'function zeige(t){r.querySelectorAll(".tabs button").forEach(function(b){var an=b.dataset.tab===t;b.classList.toggle("an",an);b.setAttribute("aria-selected",an);});r.querySelectorAll(".tab").forEach(function(x){x.classList.toggle("an",x.id==="hkl-fo-tab-"+t);});try{var u=new URL(location.href);u.searchParams.set("hkl_tab",t);u.searchParams.delete("hkl_msg");history.replaceState(null,"",u.pathname+u.search);}catch(e){}}'
 			. 'r.querySelectorAll(".tabs button").forEach(function(b){b.addEventListener("click",function(){zeige(b.dataset.tab);});});'
 			. 'r.querySelectorAll("[data-zu-forum]").forEach(function(a){a.addEventListener("click",function(){zeige("forum");});});'

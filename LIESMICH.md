@@ -2,6 +2,11 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.30: Compendium-Erklärung als Fenster im Trainingsforum
+
+- Der 📖-Knopf neben einem Thema öffnet die Erklärung aus dem Compendium jetzt in einem kleinen Fenster auf derselben Seite (mit Bild und Video-Link, falls vorhanden). Über «📖 Im Compendium öffnen» geht es bei Bedarf zur ganzen Seite.
+- Der Knopf erscheint auch, wenn das Thema nur ähnlich heisst oder nur ein Teil übereinstimmt, z. B. «Hände drücken» → Hende drücken, «Zwerch» → Zwerchhau, «Winden am Schwert» → Winden, «Vom Dach» → Vom Tag.
+
 ## Neu in Version 2.28.1
 
 - Unter «Mein Konto» steht das Häkchen «💬 WhatsApp im Menü ausblenden» jetzt direkt unter dem Kasten mit der WhatsApp-Einladung.
