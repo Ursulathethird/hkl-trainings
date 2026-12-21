@@ -20,6 +20,7 @@ final class HKL_Bereich {
 			'bibliothek' => array( 'Bibliothek', 'bibliothek', '[hkl_bibliothek]', '📚', true ),
 			'shop'       => array( 'Shop', 'shop', '[hkl_shop]', '🛍️', true ),
 			'compendium' => array( 'Compendium', 'compendium', '[hkl_compendium]', '📖', true ),
+			'forum'      => array( 'Trainingsforum', 'trainingsforum', '[hkl_forum]', '🗣️', true ),
 		);
 	}
 
@@ -93,7 +94,7 @@ final class HKL_Bereich {
 		}
 		// Seiten mit Formularen oder persönlichen Inhalten nie aus dem Seiten-Cache ausliefern.
 		$post = get_queried_object();
-		if ( $post && preg_match( '/\[hkl_(beitritt|login|kalender|zahlungen|bibliothek|shop|news|ausruestung|nur_mitglieder|vorstand)/', (string) $post->post_content ) ) {
+		if ( $post && preg_match( '/\[hkl_(beitritt|login|kalender|zahlungen|bibliothek|shop|news|ausruestung|nur_mitglieder|vorstand|forum|compendium)/', (string) $post->post_content ) ) {
 			if ( ! defined( 'DONOTCACHEPAGE' ) ) {
 				define( 'DONOTCACHEPAGE', true );
 			}

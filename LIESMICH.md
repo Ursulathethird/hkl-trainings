@@ -2,6 +2,15 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.23: Trainingsforum und Wissensstand
+
+Neue Seite **«🗣️ Trainingsforum»** im Mitgliederbereich (nur für eingeloggte Mitglieder), wird beim Update automatisch angelegt.
+
+- **💬 Vorschläge & Fragen:** Mitglieder schlagen Trainingsinhalte vor oder stellen Fragen, optional mit Thema. Andere geben mit 👍 «Will ich auch» ihre Stimme und können antworten. Fragen lassen sich als «🔒 Nur Trainerteam» markieren. Das Trainerteam setzt den Status (Offen, Geplant, Erledigt), Antworten vom Trainerteam sind hervorgehoben. Eigene Beiträge und Antworten kann man löschen.
+- **🎯 Mein Wissensstand:** Jedes Mitglied schätzt sich pro Thema ein (Noch nie gemacht, Kenne ich, Klappt im Drill, Klappt im Freifechten), markiert mit ⭐, was es als Nächstes lernen möchte, und kann Notizen und Fragen ans Trainerteam festhalten. Nur das Mitglied selbst und das Trainerteam sehen diese Angaben.
+- **📊 Trainerübersicht** (Trainingsverwaltung und Administrator): Pro Thema Ø Stand, Nachholbedarf (wie viele höchstens «Kenne ich») und wie gefragt es ist (⭐ plus Stimmen für offene Vorschläge), sortierbar. Darunter offene Fragen und eine farbige Tabelle mit dem Stand jedes Mitglieds inkl. Notizen (📝).
+- Die Themenliste (rund 25 Themen von Grundlagen über Meisterhäue bis Freifechten) lässt sich in der Trainerübersicht unter **⚙️ Themenliste bearbeiten** anpassen, eine Zeile pro Thema im Format `Gruppe | Thema`.
+
 ## Neu in Version 2.22: Moderne Begriffe im Compendium
 
 - Neue Kategorie **«Moderne Begriffe»** mit 22 Einträgen aus der heutigen HEMA-Trainingssprache, u. a. Inside, Outside, Shallow Target, Deep Target, Measure, Tempo, Afterblow, Fechtschritt, Kreuzschritt, Passier- und Nachstellschritt.
