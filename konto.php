@@ -18,6 +18,7 @@ final class HKL_Konto {
 		add_action( 'admin_post_hkl_login', array( __CLASS__, 'handle_login' ) );
 		add_action( 'admin_post_hkl_passwort', array( __CLASS__, 'handle_passwort' ) );
 		add_action( 'admin_post_hkl_email', array( __CLASS__, 'handle_email' ) );
+		add_action( 'admin_post_hkl_menue', array( __CLASS__, 'handle_menue' ) );
 	}
 
 	/* ------------------------------------------------------------------ *
@@ -113,6 +114,22 @@ final class HKL_Konto {
 		}
 		delete_transient( $key );
 		wp_safe_redirect( self::ziel( $redirect ) );
+		exit;
+	}
+
+	/** Persönliche Menü-Einstellung: WhatsApp im Menü ausblenden. */
+	public static function handle_menue() {
+		if ( ! is_user_logged_in() ) {
+			wp_die( 'Keine Berechtigung.', '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( 'hkl_menue' );
+		$uid = get_current_user_id();
+		if ( ! empty( $_POST['wa_aus'] ) ) {
+			update_user_meta( $uid, HKL_Willkommen::META_MENUE_AUS, '1' );
+		} else {
+			delete_user_meta( $uid, HKL_Willkommen::META_MENUE_AUS );
+		}
+		wp_safe_redirect( add_query_arg( 'hkl_msg', 'menue_ok', self::seite_url() ) . '#hkl-konto' );
 		exit;
 	}
 
@@ -230,6 +247,7 @@ final class HKL_Konto {
 			'mail_ungueltig' => array( 'Bitte eine gültige E-Mail-Adresse eingeben.', false ),
 			'mail_gleich'    => array( 'Das ist bereits deine E-Mail-Adresse.', false ),
 			'mail_vergeben'  => array( 'Diese E-Mail-Adresse wird schon von einem anderen Konto verwendet.', false ),
+			'menue_ok'       => array( 'Deine Menü-Einstellung wurde gespeichert.', true ),
 		);
 		$post  = '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 
@@ -247,6 +265,15 @@ final class HKL_Konto {
 			foreach ( HKL_Trainings::stati() as $k => $st ) {
 				$html .= '<label class="hkl-check hkl-wahl"><input type="radio" name="ausruestung" value="' . esc_attr( $k ) . '"' . checked( $akt ? $akt : 'voll', $k, false ) . '> ' . HKL_Trainings::icon_svg( $k ) . ' ' . esc_html( $st['label'] ) . '</label>';
 			}
+			$html .= '<button type="submit">Speichern</button></form></div>';
+		}
+
+		// Menü.
+		if ( class_exists( 'HKL_Willkommen' ) && HKL_Willkommen::link() ) {
+			$html .= '<div class="hkl-abschnitt"><h4>Menü</h4>';
+			$html .= $post . '<input type="hidden" name="action" value="hkl_menue">' . wp_nonce_field( 'hkl_menue', '_wpnonce', true, false );
+			$html .= '<label class="hkl-check hkl-wahl"><input type="checkbox" name="wa_aus" value="1"' . checked( HKL_Willkommen::im_menue_aus( $u->ID ), true, false ) . '> «💬 WhatsApp» im Menü ausblenden</label>';
+			$html .= '<p class="hkl-klein" style="text-align:left;margin:0 0 8px">Der Link zur Gruppe bleibt hier unter «Mein Konto» erreichbar.</p>';
 			$html .= '<button type="submit">Speichern</button></form></div>';
 		}
 
