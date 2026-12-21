@@ -229,8 +229,14 @@ final class HKL_Bereich {
 	/** Menü im Mitgliederbereich: nur die Mitgliederseiten. */
 	public static function mitglieder_menue() {
 		$m = array();
+		$ohne = array();
 		foreach ( self::seiten() as $key => $s ) {
 			$url = self::seite_url( $key );
+			// Das Compendium ist ein Reiter der Bibliothek und hat keinen eigenen Menüpunkt.
+			if ( 'compendium' === $key && self::seite_url( 'bibliothek' ) ) {
+				$ohne[] = (int) get_option( 'hkl_seite_compendium' );
+				continue;
+			}
 			if ( $url ) {
 				$punkt = 'zahlungen' === $key && HKL_Zahlungen::offen_summe( wp_get_current_user()->user_email ) > 0;
 				$m[]   = array( 'url' => $url, 'text' => ( 'kalender' === $key ? 'Trainings' : ( 'zahlungen' === $key ? 'Zahlungen' : $s[0] ) ), 'id' => (int) get_option( 'hkl_seite_' . $key ), 'punkt' => $punkt );
@@ -240,7 +246,7 @@ final class HKL_Bereich {
 			$m[] = array( 'url' => HKL_Verein::seite_url(), 'text' => 'Mitglieder & Beiträge', 'id' => (int) get_option( 'hkl_seite_vorstand' ) );
 		}
 		// Weitere eigene Seiten, die als «Nur für Mitglieder» markiert sind.
-		$bekannt = wp_list_pluck( $m, 'id' );
+		$bekannt = array_merge( wp_list_pluck( $m, 'id' ), $ohne );
 		$eigene  = get_posts( array( 'post_type' => 'page', 'post_status' => 'publish', 'numberposts' => 20, 'meta_key' => self::META_PRIVAT, 'meta_value' => '1', 'orderby' => 'menu_order title', 'order' => 'ASC' ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
 		foreach ( $eigene as $p ) {
 			if ( ! in_array( (int) $p->ID, $bekannt, true ) && ! get_post_meta( $p->ID, '_hkl_versteckt', true ) ) {

@@ -14,7 +14,24 @@ class HKL_Compendium {
 
 	public static function init() {
 		add_shortcode( 'hkl_compendium', array( __CLASS__, 'shortcode' ) );
+		add_action( 'template_redirect', array( __CLASS__, 'alte_seite_umleiten' ) );
 		add_action( 'admin_post_hkl_comp_speichern', array( __CLASS__, 'handle_speichern' ) );
+	}
+
+	/** Das Compendium ist ein Reiter der Bibliothek. Adresse dieses Reiters (Fallback: eigene Seite). */
+	public static function url() {
+		$b = HKL_Bereich::seite_url( 'bibliothek' );
+		return $b ? add_query_arg( 'ansicht', 'compendium', $b ) : HKL_Bereich::seite_url( 'compendium' );
+	}
+
+	/** Alte Compendium-Seite auf den Reiter in der Bibliothek umleiten (Anker wie #hkl-c-… bleiben erhalten). */
+	public static function alte_seite_umleiten() {
+		$id = (int) get_option( 'hkl_seite_compendium' );
+		if ( ! $id || ! is_page( $id ) || ! HKL_Bereich::seite_url( 'bibliothek' ) ) {
+			return;
+		}
+		wp_safe_redirect( self::url(), 302 );
+		exit;
 	}
 
 	public static function darf() {

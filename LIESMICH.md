@@ -2,6 +2,17 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.32
+
+- In der Bibliothek steht der Reiter **«📖 Compendium»** jetzt zuerst und öffnet sich als Startansicht. «📚 Bücher & Dokumente» ist der zweite Reiter.
+- Die beiden Reiter sehen jetzt aus wie die Reiter im Trainingsforum.
+
+## Neu in Version 2.31: Compendium in der Bibliothek
+
+- Compendium und Bibliothek sind jetzt **eine Seite** mit einem Menüpunkt «Bibliothek». Oben wechselt man zwischen den Reitern **«📚 Bücher & Dokumente»** und **«📖 Compendium»**.
+- Alle Bücher, Dokumente und Begriffe bleiben unverändert erhalten.
+- Alte Links auf die frühere Compendium-Seite (auch mit Sprungmarke auf einen Begriff) leiten automatisch auf den Compendium-Reiter der Bibliothek weiter.
+
 ## Neu in Version 2.30: Compendium-Erklärung als Fenster im Trainingsforum
 
 - Der 📖-Knopf neben einem Thema öffnet die Erklärung aus dem Compendium jetzt in einem kleinen Fenster auf derselben Seite (mit Bild und Video-Link, falls vorhanden). Über «📖 Im Compendium öffnen» geht es bei Bedarf zur ganzen Seite.
