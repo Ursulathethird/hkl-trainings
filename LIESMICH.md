@@ -2,6 +2,10 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.23.1: Anonym posten im Trainingsforum
+
+- Vorschläge, Fragen und Antworten lassen sich mit dem Häkchen **«🕶️ Anonym»** veröffentlichen. Statt des Namens steht dann «Anonym», für alle inklusive Trainerteam. Wer selbst gepostet hat, sieht «Anonym (du)» und kann den Beitrag weiterhin löschen.
+
 ## Neu in Version 2.23: Trainingsforum und Wissensstand
 
 Neue Seite **«🗣️ Trainingsforum»** im Mitgliederbereich (nur für eingeloggte Mitglieder), wird beim Update automatisch angelegt.

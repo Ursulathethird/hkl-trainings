@@ -107,6 +107,14 @@ class HKL_Forum {
 		return $u ? $u->display_name : 'Ehemaliges Mitglied';
 	}
 
+	/** Anzeigename des Verfassers; anonyme Beiträge zeigen keinen Namen, auch nicht dem Trainerteam. */
+	private static function autor( $e ) {
+		if ( empty( $e['anon'] ) ) {
+			return self::name( $e['u'] );
+		}
+		return (int) $e['u'] === get_current_user_id() ? 'Anonym (du)' : 'Anonym';
+	}
+
 	/** Mitglieder, die ihren Wissensstand erfasst haben. */
 	private static function erfasste() {
 		return get_users(
@@ -156,6 +164,7 @@ class HKL_Forum {
 			'x'        => mb_substr( $text, 0, 5000 ),
 			'thema'    => in_array( $thema, wp_list_pluck( self::themen(), 'id' ), true ) ? $thema : '',
 			'privat'   => 'frage' === $typ && ! empty( $p['privat'] ) ? 1 : 0,
+			'anon'     => ! empty( $p['anon'] ) ? 1 : 0,
 			'u'        => get_current_user_id(),
 			'd'        => time(),
 			'stimmen'  => 'vorschlag' === $typ ? array( get_current_user_id() ) : array(),
@@ -180,6 +189,7 @@ class HKL_Forum {
 					'id' => 'a' . substr( md5( $text . microtime() ), 0, 8 ),
 					'x'  => mb_substr( $text, 0, 5000 ),
 					'u'  => get_current_user_id(),
+					'anon' => ! empty( $p['anon'] ) ? 1 : 0,
 					'd'  => time(),
 				);
 			}
@@ -372,7 +382,7 @@ class HKL_Forum {
 		}
 		$h .= '</div>';
 		$h .= '<h4>' . esc_html( $b['t'] ) . '</h4>';
-		$h .= '<div class="meta">' . esc_html( self::name( $b['u'] ) ) . ' · ' . self::datum( $b['d'] ) . '</div>';
+		$h .= '<div class="meta">' . esc_html( self::autor( $b ) ) . ' · ' . self::datum( $b['d'] ) . '</div>';
 		if ( '' !== $b['x'] ) {
 			$h .= '<div class="txt">' . self::text( $b['x'] ) . '</div>';
 		}
@@ -394,14 +404,14 @@ class HKL_Forum {
 		$antw = (array) $b['antworten'];
 		$h   .= '<div class="antw">';
 		foreach ( $antw as $a ) {
-			$vom_trainer = user_can( (int) $a['u'], HKL_Trainings::CAP_VERW );
-			$h          .= '<div class="a' . ( $vom_trainer ? ' tr' : '' ) . '"><div class="meta">' . esc_html( self::name( $a['u'] ) ) . ( $vom_trainer ? ' <span class="trn">Trainerteam</span>' : '' ) . ' · ' . self::datum( $a['d'] );
+			$vom_trainer = empty( $a['anon'] ) && user_can( (int) $a['u'], HKL_Trainings::CAP_VERW );
+			$h          .= '<div class="a' . ( $vom_trainer ? ' tr' : '' ) . '"><div class="meta">' . esc_html( self::autor( $a ) ) . ( $vom_trainer ? ' <span class="trn">Trainerteam</span>' : '' ) . ' · ' . self::datum( $a['d'] );
 			if ( (int) $a['u'] === $uid || $trainer ) {
 				$h .= self::form_start( 'loeschen', 'hkl_forum', 'inl' ) . '<input type="hidden" name="id" value="' . esc_attr( $b['id'] ) . '"><input type="hidden" name="aid" value="' . esc_attr( $a['id'] ) . '"><button class="weg klein" title="Antwort löschen" onclick="return confirm(\'Antwort löschen?\')">🗑</button></form>';
 			}
 			$h .= '</div>' . self::text( $a['x'] ) . '</div>';
 		}
-		$h .= '<details class="antworten"><summary>💬 ' . ( $antw ? 'Antworten (' . count( $antw ) . ')' : 'Antworten' ) . '</summary>' . self::form_start( 'antwort' ) . '<input type="hidden" name="id" value="' . esc_attr( $b['id'] ) . '"><textarea name="text" required aria-label="Antwort" placeholder="Deine Antwort …"></textarea><button class="gruen">Antwort senden</button></form></details>';
+		$h .= '<details class="antworten"><summary>💬 ' . ( $antw ? 'Antworten (' . count( $antw ) . ')' : 'Antworten' ) . '</summary>' . self::form_start( 'antwort' ) . '<input type="hidden" name="id" value="' . esc_attr( $b['id'] ) . '"><textarea name="text" required aria-label="Antwort" placeholder="Deine Antwort …"></textarea><div class="knopf"><button class="gruen">Antwort senden</button><label class="chk"><input type="checkbox" name="anon" value="1"> 🕶️ Anonym antworten</label></div></form></details>';
 		$h .= '</div></article>';
 		return $h;
 	}
@@ -427,6 +437,7 @@ class HKL_Forum {
 		$h .= '<label for="hkl-fo-x">Beschreibung <small>optional</small></label><textarea id="hkl-fo-x" name="text" placeholder="Worum geht es genau? Was möchtest du üben oder verstehen?"></textarea>';
 		$h .= '<label for="hkl-fo-th">Thema <small>optional, hilft dem Trainerteam bei der Planung</small></label>' . self::themen_select( 'thema', 'hkl-fo-th' );
 		$h .= '<label class="chk nur-frage"><input type="checkbox" name="privat" value="1"> 🔒 Nur das Trainerteam darf diese Frage sehen</label>';
+		$h .= '<label class="chk"><input type="checkbox" name="anon" value="1"> 🕶️ Anonym veröffentlichen <small>(dein Name wird niemandem angezeigt, auch nicht dem Trainerteam)</small></label>';
 		$h .= '<div class="knopf"><button class="gruen">Veröffentlichen</button></div></form></details>';
 
 		$nv = count( array_filter( $alle, function ( $b ) { return 'vorschlag' === $b['typ']; } ) );
@@ -532,7 +543,7 @@ class HKL_Forum {
 		if ( $offen_f ) {
 			$h .= '<h3>Offene Fragen</h3><ul class="fragen">';
 			foreach ( $offen_f as $b ) {
-				$h .= '<li><a href="#hkl-f-' . esc_attr( $b['id'] ) . '" data-zu-forum>' . esc_html( $b['t'] ) . '</a> <small>' . esc_html( self::name( $b['u'] ) ) . ', ' . self::datum( $b['d'] ) . ( ! empty( $b['privat'] ) ? ', 🔒 privat' : '' ) . ( $b['antworten'] ? ', ' . count( $b['antworten'] ) . ' Antwort(en)' : '' ) . '</small></li>';
+				$h .= '<li><a href="#hkl-f-' . esc_attr( $b['id'] ) . '" data-zu-forum>' . esc_html( $b['t'] ) . '</a> <small>' . esc_html( self::autor( $b ) ) . ', ' . self::datum( $b['d'] ) . ( ! empty( $b['privat'] ) ? ', 🔒 privat' : '' ) . ( $b['antworten'] ? ', ' . count( $b['antworten'] ) . ' Antwort(en)' : '' ) . '</small></li>';
 			}
 			$h .= '</ul>';
 		}
@@ -621,7 +632,7 @@ class HKL_Forum {
 .hkl-forum .ff:not(.ist-frage) .nur-frage{display:none}
 .hkl-forum button{font:inherit}.hkl-forum .gruen,.hkl-forum .rot{border-radius:6px;padding:7px 14px;cursor:pointer;font-size:.92em;border:0}
 .hkl-forum .gruen{background:#2e7d32!important;color:#fff!important}.hkl-forum .rot{background:#fff!important;color:#c62828!important;border:1px solid #c62828!important}
-.hkl-forum .knopf{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}.hkl-forum .knopf.sticky{position:sticky;bottom:0;background:#fff;padding:10px 0;border-top:1px solid #eee}
+.hkl-forum .knopf{margin-top:12px;display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center}.hkl-forum .knopf label.chk{font-size:.86em;font-weight:400;margin:0}.hkl-forum .knopf.sticky{position:sticky;bottom:0;background:#fff;padding:10px 0;border-top:1px solid #eee}
 .hkl-forum .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
 .hkl-forum .chips button{background:#fff!important;color:#1f1f1f!important;border:1px solid #bbb!important;border-radius:16px;padding:4px 12px;font-size:.86em;cursor:pointer}
 .hkl-forum .chips button.an{background:#1d2228!important;color:#fff!important;border-color:#1d2228!important}
