@@ -828,16 +828,33 @@ fetch(<?php echo wp_json_encode( $daten ); ?>,{credentials:'same-origin',cache:'
 	}
 
 	/** [hkl_bibliothek] – Liste aller Dokumente (nach Rubrik), Suche und eingeblendete Vorschau. */
+	/** Reiter oben in der Bibliothek: Bücher & Dokumente | Compendium. */
+	private static function bib_reiter( $comp ) {
+		$url = HKL_Bereich::seite_url( 'bibliothek' );
+		$url = $url ? $url : get_permalink();
+		$k   = 'display:inline-block;padding:8px 16px;font-weight:600;text-decoration:none!important;border:1px solid #1565c0;font-size:.95em;';
+		$an  = 'background:#1565c0;color:#fff!important;';
+		$aus = 'background:#fff;color:#1565c0!important;';
+		return '<nav class="hkl-bib-reiter" aria-label="Bibliothek" style="display:flex;margin:0 0 16px">'
+			. '<a href="' . esc_url( $url ) . '" style="' . $k . 'border-radius:18px 0 0 18px;' . ( $comp ? $aus : $an ) . '"' . ( $comp ? '' : ' aria-current="page"' ) . '>📚 Bücher &amp; Dokumente</a>'
+			. '<a href="' . esc_url( add_query_arg( 'ansicht', 'compendium', $url ) ) . '" style="' . $k . 'border-left:0;border-radius:0 18px 18px 0;' . ( $comp ? $an : $aus ) . '"' . ( $comp ? ' aria-current="page"' : '' ) . '>📖 Compendium</a></nav>';
+	}
+
 	public static function shortcode_bibliothek() {
 		if ( ! HKL_Bereich::ist_mitglied() ) {
 			return HKL_Bereich::login_hinweis();
 		}
+		$comp = class_exists( 'HKL_Compendium' ) && isset( $_GET['ansicht'] ) && 'compendium' === $_GET['ansicht']; // phpcs:ignore WordPress.Security.NonceVerification
+		if ( $comp ) {
+			return self::bib_reiter( true ) . HKL_Compendium::shortcode();
+		}
+		$reiter = class_exists( 'HKL_Compendium' ) ? self::bib_reiter( false ) : '';
 		$docs = get_posts( array( 'post_type' => self::DOK, 'post_status' => 'publish', 'numberposts' => 500, 'orderby' => 'title', 'order' => 'ASC' ) );
 		$html = self::basis_css() . '<style>.hkl-bib h3{margin:1.2em 0 .5em}.hkl-bib ul{list-style:none;margin:0;padding:0}.hkl-bib li{padding:10px 0;border-bottom:1px solid #eee}.hkl-bib li:last-child{border-bottom:0}.hkl-bib .t{font-weight:600;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}.hkl-bib .b{font-size:.9em;color:#555!important;margin-top:2px}.hkl-bib .b>:last-child{margin-bottom:0}'
 			. '.hkl-bib .knopf{font-size:.8em;font-weight:600;border:1px solid #1565c0;color:#1565c0!important;background:#fff;border-radius:14px;padding:2px 10px;cursor:pointer;text-decoration:none}.hkl-bib .knopf[aria-expanded=true]{background:#1565c0;color:#fff!important}'
 			. '.hkl-bib .vs{display:none;margin-top:8px;border:1px solid #ddd;border-radius:8px;overflow:hidden;background:#f2f2f2}.hkl-bib .vs.offen{display:block}.hkl-bib .vs iframe{width:100%;height:75vh;min-height:420px;border:0;display:block;background:#fff}.hkl-bib .vs img{max-width:100%;display:block;margin:0 auto}'
 			. '.hkl-bib .such{width:100%;padding:8px 10px;border:1px solid #bbb!important;border-radius:6px;background:#fff!important;color:#1f1f1f!important;margin-bottom:4px}.hkl-bib .anz{font-size:.85em;color:#666!important}.hkl-bib-hinweis{background:#fff8e1;border:1px solid #f0c36d;border-radius:8px;padding:10px 12px;margin:0 0 14px;font-size:.92em;color:#5d4300!important}.hkl-bib .vs.lesen iframe{height:85vh}</style><div class="hkl-inh hkl-bib">';
-		$html .= self::vs_leiste( self::DOK );
+		$html .= $reiter . self::vs_leiste( self::DOK );
 		$html .= '<div class="hkl-bib-hinweis">⚠️ <strong>Nur für Mitglieder.</strong> Die Bücher und Dokumente sind urheberrechtlich geschützt und nur für das persönliche Studium im Verein bestimmt. Weitergeben, Kopieren, Hochladen an anderen Orten oder Teilen in Chats ist nicht erlaubt.</div>';
 		if ( ! $docs ) {
 			return $html . '<p>Die Bibliothek ist noch leer.</p></div>';

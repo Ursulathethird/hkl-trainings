@@ -462,7 +462,7 @@ class HKL_Forum {
 		static $index = null;
 		if ( null === $index ) {
 			$index = array();
-			$url   = class_exists( 'HKL_Compendium' ) ? HKL_Bereich::seite_url( 'compendium' ) : '';
+			$url   = class_exists( 'HKL_Compendium' ) ? HKL_Compendium::url() : '';
 			if ( $url ) {
 				foreach ( HKL_Compendium::eintraege() as $e ) {
 					foreach ( self::schluessel( $e['b'] ) as $k ) {

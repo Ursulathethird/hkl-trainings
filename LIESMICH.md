@@ -2,6 +2,12 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.29: Compendium in der Bibliothek
+
+- Compendium und Bibliothek sind jetzt **eine Seite** mit einem Menüpunkt «Bibliothek». Oben wechselt man zwischen den Reitern **«📚 Bücher & Dokumente»** und **«📖 Compendium»**.
+- Alle Bücher, Dokumente und Begriffe bleiben unverändert erhalten.
+- Alte Links auf die frühere Compendium-Seite (auch mit Sprungmarke auf einen Begriff) leiten automatisch auf den Compendium-Reiter der Bibliothek weiter.
+
 ## Neu in Version 2.28: Wissensstand Langschwert und Langes Messer
 
 - Der Reiter «Mein Wissensstand» heisst neu **«⚔️ Wissensstand Langschwert»**. Daneben gibt es den Reiter **«🗡️ Wissensstand Langes Messer»** mit eigener Themenliste und eigenem Notizfeld.
