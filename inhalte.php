@@ -828,23 +828,23 @@ fetch(<?php echo wp_json_encode( $daten ); ?>,{credentials:'same-origin',cache:'
 	}
 
 	/** [hkl_bibliothek] – Liste aller Dokumente (nach Rubrik), Suche und eingeblendete Vorschau. */
-	/** Reiter oben in der Bibliothek: Bücher & Dokumente | Compendium. */
+	/** Reiter oben in der Bibliothek: Compendium (Start) | Bücher & Dokumente. */
 	private static function bib_reiter( $comp ) {
 		$url = HKL_Bereich::seite_url( 'bibliothek' );
 		$url = $url ? $url : get_permalink();
-		$k   = 'display:inline-block;padding:8px 16px;font-weight:600;text-decoration:none!important;border:1px solid #1565c0;font-size:.95em;';
-		$an  = 'background:#1565c0;color:#fff!important;';
-		$aus = 'background:#fff;color:#1565c0!important;';
-		return '<nav class="hkl-bib-reiter" aria-label="Bibliothek" style="display:flex;margin:0 0 16px">'
-			. '<a href="' . esc_url( $url ) . '" style="' . $k . 'border-radius:18px 0 0 18px;' . ( $comp ? $aus : $an ) . '"' . ( $comp ? '' : ' aria-current="page"' ) . '>📚 Bücher &amp; Dokumente</a>'
-			. '<a href="' . esc_url( add_query_arg( 'ansicht', 'compendium', $url ) ) . '" style="' . $k . 'border-left:0;border-radius:0 18px 18px 0;' . ( $comp ? $an : $aus ) . '"' . ( $comp ? ' aria-current="page"' : '' ) . '>📖 Compendium</a></nav>';
+		$k   = 'display:inline-block;padding:8px 14px;font-size:.95em;text-decoration:none!important;border:1px solid #ddd;border-bottom:0;border-radius:8px 8px 0 0;white-space:nowrap;';
+		$an  = 'background:#1d2228!important;color:#fff!important;border-color:#1d2228;';
+		$aus = 'background:#f3f3f3!important;color:#1f1f1f!important;';
+		return '<nav class="hkl-bib-reiter" aria-label="Bibliothek" style="display:flex;flex-wrap:wrap;gap:4px;border-bottom:2px solid #d4a017;margin:0 0 16px">'
+			. '<a href="' . esc_url( $url ) . '" style="' . $k . ( $comp ? $an : $aus ) . '"' . ( $comp ? ' aria-current="page"' : '' ) . '>📖 Compendium</a>'
+			. '<a href="' . esc_url( add_query_arg( 'ansicht', 'buecher', $url ) ) . '" style="' . $k . ( $comp ? $aus : $an ) . '"' . ( $comp ? '' : ' aria-current="page"' ) . '>📚 Bücher &amp; Dokumente</a></nav>';
 	}
 
 	public static function shortcode_bibliothek() {
 		if ( ! HKL_Bereich::ist_mitglied() ) {
 			return HKL_Bereich::login_hinweis();
 		}
-		$comp = class_exists( 'HKL_Compendium' ) && isset( $_GET['ansicht'] ) && 'compendium' === $_GET['ansicht']; // phpcs:ignore WordPress.Security.NonceVerification
+		$comp = class_exists( 'HKL_Compendium' ) && ! ( isset( $_GET['ansicht'] ) && 'buecher' === $_GET['ansicht'] ); // Compendium ist die Startansicht. phpcs:ignore WordPress.Security.NonceVerification
 		if ( $comp ) {
 			return self::bib_reiter( true ) . HKL_Compendium::shortcode();
 		}
