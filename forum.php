@@ -60,6 +60,7 @@ class HKL_Forum {
 	public static function standard_themen() {
 		$l = array(
 			'Meisterhäue' => array( 'Zornhau', 'Krumphau', 'Zwerchhau', 'Schielhau', 'Scheitelhau' ),
+			'Stücke und Handarbeit' => self::stuecke(),
 		);
 		$out = array();
 		foreach ( $l as $g => $themen ) {
@@ -70,6 +71,11 @@ class HKL_Forum {
 		return $out;
 	}
 
+	/** Techniken ab Version 2.25. */
+	private static function stuecke() {
+		return array( 'Versetzen', 'Absetzen', 'Ansetzen', 'Duplieren', 'Mutieren' );
+	}
+
 	public static function themen() {
 		// Version 2.24: Themenliste einmalig auf die fünf Meisterhäue zurücksetzen.
 		if ( ! get_option( 'hkl_forum_themen_v2' ) ) {
@@ -77,6 +83,20 @@ class HKL_Forum {
 			update_option( 'hkl_forum_themen_v2', '1', false );
 		}
 		$t = get_option( self::OPT_THEMEN, null );
+		// Version 2.25: Stücke einmalig in eine bereits gespeicherte Liste aufnehmen (fehlende am Schluss).
+		if ( is_array( $t ) && $t && ! get_option( 'hkl_forum_themen_v3' ) ) {
+			$ids = wp_list_pluck( $t, 'id' );
+			foreach ( self::stuecke() as $x ) {
+				if ( ! in_array( sanitize_title( $x ), $ids, true ) ) {
+					$t[] = array( 'id' => sanitize_title( $x ), 't' => $x, 'g' => 'Stücke und Handarbeit' );
+				}
+			}
+			update_option( self::OPT_THEMEN, $t, false );
+			update_option( 'hkl_forum_themen_v3', '1', false );
+		}
+		if ( ! is_array( $t ) && ! get_option( 'hkl_forum_themen_v3' ) ) {
+			update_option( 'hkl_forum_themen_v3', '1', false );
+		}
 		return is_array( $t ) && $t ? $t : self::standard_themen();
 	}
 

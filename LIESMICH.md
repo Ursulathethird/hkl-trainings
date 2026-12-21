@@ -2,6 +2,10 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.25: Stücke im Wissensstand
+
+- Neues Kapitel **Stücke und Handarbeit** im Wissensstand mit Versetzen, Absetzen, Ansetzen, Duplieren und Mutieren. Bereits selbst erfasste Themen bleiben erhalten.
+
 ## Neu in Version 2.24: Themen im Wissensstand selbst verwalten
 
 - Die Themenliste unter **«🎯 Mein Wissensstand»** wurde aufgeräumt. Sie enthält zum Start nur noch das Kapitel **Meisterhäue** mit Zornhau, Krumphau, Zwerchhau, Schielhau und Scheitelhau.
