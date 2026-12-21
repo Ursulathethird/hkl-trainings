@@ -73,7 +73,7 @@ class HKL_Forum {
 
 	/** Techniken ab Version 2.25. */
 	private static function stuecke() {
-		return array( 'Versetzen', 'Absetzen', 'Ansetzen', 'Duplieren', 'Mutieren' );
+		return array( 'Versetzen', 'Absetzen', 'Ansetzen', 'Duplieren', 'Mutieren', 'Hende drücken', 'Fühlen' );
 	}
 
 	public static function themen() {
@@ -83,19 +83,25 @@ class HKL_Forum {
 			update_option( 'hkl_forum_themen_v2', '1', false );
 		}
 		$t = get_option( self::OPT_THEMEN, null );
-		// Version 2.25: Stücke einmalig in eine bereits gespeicherte Liste aufnehmen (fehlende am Schluss).
-		if ( is_array( $t ) && $t && ! get_option( 'hkl_forum_themen_v3' ) ) {
-			$ids = wp_list_pluck( $t, 'id' );
-			foreach ( self::stuecke() as $x ) {
-				if ( ! in_array( sanitize_title( $x ), $ids, true ) ) {
-					$t[] = array( 'id' => sanitize_title( $x ), 't' => $x, 'g' => 'Stücke und Handarbeit' );
-				}
+		// Neue Techniken einmalig in eine bereits gespeicherte Liste aufnehmen (fehlende am Schluss des Kapitels).
+		$nachtraege = array(
+			'hkl_forum_themen_v3' => array( 'Versetzen', 'Absetzen', 'Ansetzen', 'Duplieren', 'Mutieren' ),
+			'hkl_forum_themen_v4' => array( 'Hende drücken', 'Fühlen' ),
+		);
+		foreach ( $nachtraege as $flag => $neu ) {
+			if ( get_option( $flag ) ) {
+				continue;
 			}
-			update_option( self::OPT_THEMEN, $t, false );
-			update_option( 'hkl_forum_themen_v3', '1', false );
-		}
-		if ( ! is_array( $t ) && ! get_option( 'hkl_forum_themen_v3' ) ) {
-			update_option( 'hkl_forum_themen_v3', '1', false );
+			if ( is_array( $t ) && $t ) {
+				$ids = wp_list_pluck( $t, 'id' );
+				foreach ( $neu as $x ) {
+					if ( ! in_array( sanitize_title( $x ), $ids, true ) ) {
+						$t = self::einfuegen( $t, array( 'id' => sanitize_title( $x ), 't' => $x, 'g' => 'Stücke und Handarbeit' ) );
+					}
+				}
+				update_option( self::OPT_THEMEN, $t, false );
+			}
+			update_option( $flag, '1', false );
 		}
 		return is_array( $t ) && $t ? $t : self::standard_themen();
 	}
@@ -451,6 +457,46 @@ class HKL_Forum {
 		return '<span class="bdg" style="background:' . esc_attr( $bg ) . ';color:' . esc_attr( $fg ) . '">' . esc_html( $text ) . '</span>';
 	}
 
+	/** Link zum passenden Compendium-Begriff (gleicher Name, Klammerzusätze ignoriert) oder ''. */
+	private static function compendium_link( $titel ) {
+		static $index = null;
+		if ( null === $index ) {
+			$index = array();
+			$url   = class_exists( 'HKL_Compendium' ) ? HKL_Bereich::seite_url( 'compendium' ) : '';
+			if ( $url ) {
+				foreach ( HKL_Compendium::eintraege() as $e ) {
+					foreach ( self::schluessel( $e['b'] ) as $k ) {
+						if ( ! isset( $index[ $k ] ) ) {
+							$index[ $k ] = $url . '#hkl-c-' . $e['id'];
+						}
+					}
+				}
+			}
+		}
+		foreach ( self::schluessel( $titel ) as $k ) {
+			if ( isset( $index[ $k ] ) ) {
+				return $index[ $k ];
+			}
+		}
+		return '';
+	}
+
+	/** Vergleichsschlüssel: ganzer Name ohne Klammern sowie der Inhalt der Klammern, klein geschrieben. */
+	private static function schluessel( $text ) {
+		$k = array( trim( mb_strtolower( preg_replace( '/\s*\(.*?\)\s*/u', ' ', $text ) ) ) );
+		if ( preg_match_all( '/\((.*?)\)/u', $text, $m ) ) {
+			foreach ( $m[1] as $x ) {
+				$k[] = trim( mb_strtolower( $x ) );
+			}
+		}
+		return array_filter( $k );
+	}
+
+	private static function comp_knopf( $titel ) {
+		$l = self::compendium_link( $titel );
+		return $l ? ' <a class="comp" href="' . esc_url( $l ) . '" title="Im Compendium nachschlagen" aria-label="' . esc_attr( $titel ) . ' im Compendium nachschlagen">📖</a>' : '';
+	}
+
 	private static function thema_name( $id ) {
 		foreach ( self::themen() as $t ) {
 			if ( $t['id'] === $id ) {
@@ -493,7 +539,7 @@ class HKL_Forum {
 			$h .= self::badge( '🔒 nur Trainerteam', '#fce4ec', '#880e4f' );
 		}
 		if ( ! empty( $b['thema'] ) && self::thema_name( $b['thema'] ) ) {
-			$h .= self::badge( '🎯 ' . self::thema_name( $b['thema'] ), '#e8eaf6', '#283593' );
+			$h .= self::badge( '🎯 ' . self::thema_name( $b['thema'] ), '#e8eaf6', '#283593' ) . self::comp_knopf( self::thema_name( $b['thema'] ) );
 		}
 		$h .= '</div>';
 		$h .= '<h4>' . esc_html( $b['t'] ) . '</h4>';
@@ -607,7 +653,7 @@ class HKL_Forum {
 				$gruppe = $t['g'];
 			}
 			$v  = isset( $stand[ $t['id'] ] ) ? (int) $stand[ $t['id'] ] : null;
-			$h .= '<div class="zeile" role="group" aria-labelledby="hkl-fo-l-' . esc_attr( $t['id'] ) . '"><div class="th" id="hkl-fo-l-' . esc_attr( $t['id'] ) . '">' . esc_html( $t['t'] ) . '</div><div class="stufen">';
+			$h .= '<div class="zeile" role="group" aria-labelledby="hkl-fo-l-' . esc_attr( $t['id'] ) . '"><div class="th" id="hkl-fo-l-' . esc_attr( $t['id'] ) . '">' . esc_html( $t['t'] ) . self::comp_knopf( $t['t'] ) . '</div><div class="stufen">';
 			foreach ( $stufen as $n => $s ) {
 				$h .= '<label style="--bg:' . esc_attr( $s[1] ) . ';--fg:' . esc_attr( $s[2] ) . '"><input type="radio" name="stand[' . esc_attr( $t['id'] ) . ']" value="' . (int) $n . '"' . checked( $v, $n, false ) . '><span>' . esc_html( $s[0] ) . '</span></label>';
 			}
@@ -825,6 +871,7 @@ class HKL_Forum {
 .hkl-forum .vs-box{background:#fff8e6;border:1px solid #f0d58a;border-radius:8px;padding:8px 10px;margin-top:4px}.hkl-forum details.vs-ed .vs-box{position:absolute;right:0;z-index:5;width:300px;box-shadow:0 4px 16px rgba(0,0,0,.15)}.hkl-forum h3 details.vs-ed .vs-box{left:0;right:auto}
 .hkl-forum .vs-box label{display:block;font-size:.85em;font-weight:600;margin:4px 0}.hkl-forum .vs-box input{margin-top:2px}
 .hkl-forum details.vs-neu{margin:6px 0 4px}.hkl-forum details.vs-neu>summary{cursor:pointer;font-size:.86em;color:#1565c0}.hkl-forum details.vs-neu .vs-box{max-width:420px}.hkl-forum details.vs-neu.kap{margin-top:16px}.hkl-forum details.vs-neu.kap>summary{font-weight:700}
+.hkl-forum a.comp{display:inline-flex;align-items:center;justify-content:center;width:26px;height:22px;margin-left:4px;border:1px solid #ccc;border-radius:11px;background:#f6f6f6;font-size:.78em;text-decoration:none!important;vertical-align:1px}.hkl-forum a.comp:hover{background:#e8f0fb;border-color:#1565c0}
 .hkl-forum ul.fragen{padding-left:18px}.hkl-forum ul.fragen li{margin:4px 0}
 </style>';
 		if ( isset( $meld[ $msg ] ) ) {
