@@ -2,6 +2,10 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.28.1
+
+- Unter «Mein Konto» steht das Häkchen «💬 WhatsApp im Menü ausblenden» jetzt direkt unter dem Kasten mit der WhatsApp-Einladung.
+
 ## Neu in Version 2.28: Wissensstand Langschwert und Langes Messer
 
 - Der Reiter «Mein Wissensstand» heisst neu **«⚔️ Wissensstand Langschwert»**. Daneben gibt es den Reiter **«🗡️ Wissensstand Langes Messer»** mit eigener Themenliste und eigenem Notizfeld.

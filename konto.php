@@ -252,10 +252,20 @@ final class HKL_Konto {
 		$post  = '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 
 		$html = '<h3>Hallo ' . esc_html( $name ) . '</h3>';
-		$html .= class_exists( 'HKL_Willkommen' ) ? HKL_Willkommen::kasten() : '';
 		if ( isset( $texte[ $msg ] ) ) {
 			$html .= '<div class="' . ( $texte[ $msg ][1] ? 'hkl-okbox' : 'hkl-fehlerbox' ) . '">' . esc_html( $texte[ $msg ][0] ) . '</div>';
 		}
+		$html .= class_exists( 'HKL_Willkommen' ) ? HKL_Willkommen::kasten() : '';
+
+		// Menü.
+		if ( class_exists( 'HKL_Willkommen' ) && HKL_Willkommen::link() ) {
+			$html .= '<div class="hkl-wa-menue" style="margin:-.6em 0 1.2em;padding:0 4px">';
+			$html .= $post . '<input type="hidden" name="action" value="hkl_menue">' . wp_nonce_field( 'hkl_menue', '_wpnonce', true, false );
+			$html .= '<label class="hkl-check hkl-wahl"><input type="checkbox" name="wa_aus" value="1"' . checked( HKL_Willkommen::im_menue_aus( $u->ID ), true, false ) . '> «💬 WhatsApp» im Menü ausblenden</label>';
+			$html .= '<p class="hkl-klein" style="text-align:left;margin:0 0 8px">Der Link zur Gruppe bleibt hier unter «Mein Konto» erreichbar.</p>';
+			$html .= '<button type="submit" style="width:auto;padding:6px 14px">Speichern</button></form></div>';
+		}
+
 
 		// Standardausrüstung.
 		if ( current_user_can( HKL_Trainings::CAP ) ) {
@@ -265,15 +275,6 @@ final class HKL_Konto {
 			foreach ( HKL_Trainings::stati() as $k => $st ) {
 				$html .= '<label class="hkl-check hkl-wahl"><input type="radio" name="ausruestung" value="' . esc_attr( $k ) . '"' . checked( $akt ? $akt : 'voll', $k, false ) . '> ' . HKL_Trainings::icon_svg( $k ) . ' ' . esc_html( $st['label'] ) . '</label>';
 			}
-			$html .= '<button type="submit">Speichern</button></form></div>';
-		}
-
-		// Menü.
-		if ( class_exists( 'HKL_Willkommen' ) && HKL_Willkommen::link() ) {
-			$html .= '<div class="hkl-abschnitt"><h4>Menü</h4>';
-			$html .= $post . '<input type="hidden" name="action" value="hkl_menue">' . wp_nonce_field( 'hkl_menue', '_wpnonce', true, false );
-			$html .= '<label class="hkl-check hkl-wahl"><input type="checkbox" name="wa_aus" value="1"' . checked( HKL_Willkommen::im_menue_aus( $u->ID ), true, false ) . '> «💬 WhatsApp» im Menü ausblenden</label>';
-			$html .= '<p class="hkl-klein" style="text-align:left;margin:0 0 8px">Der Link zur Gruppe bleibt hier unter «Mein Konto» erreichbar.</p>';
 			$html .= '<button type="submit">Speichern</button></form></div>';
 		}
 
