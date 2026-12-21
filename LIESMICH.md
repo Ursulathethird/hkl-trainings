@@ -2,6 +2,11 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.26: Compendium-Links im Trainingsforum
+
+- Hat ein Thema im Wissensstand einen gleichnamigen Begriff im Compendium, steht daneben ein 📖-Knopf, der direkt zur Erklärung springt. Das gilt auch für das Thema bei Vorschlägen und Fragen.
+- Neue Themen **Hende drücken** und **Fühlen** im Kapitel Stücke und Handarbeit.
+
 ## Neu in Version 2.25: Stücke im Wissensstand
 
 - Neues Kapitel **Stücke und Handarbeit** im Wissensstand mit Versetzen, Absetzen, Ansetzen, Duplieren und Mutieren. Bereits selbst erfasste Themen bleiben erhalten.
