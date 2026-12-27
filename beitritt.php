@@ -17,6 +17,7 @@ final class HKL_Beitritt {
 	const OPT_TEXT   = 'hkl_haftung_text';
 	const OPT_ARCHIV = 'hkl_haftung_archiv';
 	const OPT_SEITE  = 'hkl_seite_beitritt';
+	const OPT_STAT   = 'hkl_statuten_url';
 	const META_VERST = '_hkl_versteckt';
 
 	/** Profilfelder: Schlüssel => [Bezeichnung, Pflicht, Typ]. */
@@ -125,6 +126,35 @@ Rechtliches
 		return '1' === (string) get_option( self::OPT_AKTIV ) && $code && hash_equals( (string) get_option( self::OPT_CODE ), (string) $code );
 	}
 
+	/**
+	 * Persönlicher Link aus der Jahresrechnung (u + k): vorbereitetes, noch nicht aktiviertes Konto.
+	 * Gibt den Benutzer zurück, wenn der Link gültig ist, sonst null.
+	 */
+	private static function einladung( $quelle ) {
+		$u = isset( $quelle['u'] ) ? (int) $quelle['u'] : 0;
+		$k = isset( $quelle['k'] ) ? preg_replace( '/[^A-Za-z0-9]/', '', (string) wp_unslash( $quelle['k'] ) ) : '';
+		if ( ! $u || ! $k || ! class_exists( 'HKL_Einladungen' ) || ! HKL_Einladungen::token_ok( $u, $k ) ) {
+			return null;
+		}
+		$user = get_userdata( $u );
+		return $user ? array( 'user' => $user, 'u' => $u, 'k' => $k ) : null;
+	}
+
+	/** Adresse des Anmeldebogens für einen persönlichen Link. */
+	public static function einladung_url( $user_id, $token ) {
+		$id = (int) get_option( self::OPT_SEITE );
+		if ( ! $id || 'publish' !== get_post_status( $id ) ) {
+			return '';
+		}
+		return add_query_arg( array( 'u' => (int) $user_id, 'k' => $token ), get_permalink( $id ) );
+	}
+
+	/** Adresse des Statuten-PDFs (Einstellung unter Benutzer › Beitrittslink), leer = kein Statuten-Häkchen. */
+	public static function statuten_url() {
+		$u = (string) get_option( self::OPT_STAT, '' );
+		return wp_http_validate_url( $u ) ? $u : '';
+	}
+
 	public static function verstecken( $pages ) {
 		if ( is_admin() || ! is_array( $pages ) ) {
 			return $pages;
@@ -206,6 +236,7 @@ Rechtliches
 .hkl-beitritt .fehler{background:#fdecea;border:1px solid #f5c2bd;border-radius:6px;padding:10px 12px;margin-bottom:14px}
 .hkl-beitritt .klein{font-size:.85em;color:#555!important}
 .hkl-beitritt .hp{display:none!important}
+.hkl-beitritt .hinweis{background:#e8f1fb;border:1px solid #b9d3f0;border-radius:6px;padding:10px 12px;margin:0 0 14px}
 .hkl-beitritt #hkl-jugend{border-left:4px solid #d98200;padding-left:12px;margin:6px 0 10px}
 </style>';
 	}
@@ -213,16 +244,30 @@ Rechtliches
 	public static function shortcode() {
 		$code = isset( $_GET['code'] ) ? sanitize_text_field( wp_unslash( $_GET['code'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		$html = self::css() . '<div class="hkl-beitritt">';
-		if ( ! self::code_ok( $code ) ) {
+		$einl = isset( $_GET['u'] ) ? self::einladung( $_GET ) : null; // phpcs:ignore WordPress.Security.NonceVerification
+		if ( isset( $_GET['u'] ) && ! defined( 'DONOTCACHEPAGE' ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			define( 'DONOTCACHEPAGE', true ); // Persönliche, vorausgefüllte Angaben nie im Seiten-Cache ablegen.
+		}
+		if ( isset( $_GET['u'] ) && ! $einl ) { // phpcs:ignore WordPress.Security.NonceVerification
+			$u = get_userdata( (int) $_GET['u'] ); // phpcs:ignore WordPress.Security.NonceVerification
+			if ( $u && get_user_meta( $u->ID, HKL_Einladungen::META_AKT, true ) ) {
+				return $html . '<p>Deine Anmeldung ist bereits abgeschlossen. <a href="' . esc_url( HKL_Konto::login_url() ) . '">Zum Login</a></p></div>';
+			}
+			return $html . '<p>Dieser persönliche Link ist ungültig oder abgelaufen. Bitte melde dich beim Vorstand, dann erhältst du einen neuen.</p></div>';
+		}
+		if ( ! $einl && ! self::code_ok( $code ) ) {
 			return $html . '<p>Dieser Beitrittslink ist ungültig oder nicht mehr aktiv. Bitte melde dich beim Vorstand.</p></div>';
 		}
-		if ( is_user_logged_in() && ! current_user_can( 'edit_users' ) ) {
+		if ( ! $einl && is_user_logged_in() && ! current_user_can( 'edit_users' ) ) {
 			return $html . '<p>Du bist bereits eingeloggt und damit schon Mitglied. <a href="' . esc_url( HKL_Konto::login_url() ) . '">Zu deinem Konto</a></p></div>';
 		}
 
 		$alt    = get_transient( 'hkl_beitritt_' . md5( isset( $_GET['f'] ) ? sanitize_key( $_GET['f'] ) : '' ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		$alt    = is_array( $alt ) ? $alt : array( 'fehler' => array(), 'werte' => array() );
 		$w      = $alt['werte'];
+		if ( $einl && ! $w ) {
+			$w = self::vorausfuellen( $einl['user'] );
+		}
 		$v      = function ( $k ) use ( $w ) {
 			return isset( $w[ $k ] ) ? esc_attr( $w[ $k ] ) : '';
 		};
@@ -231,7 +276,14 @@ Rechtliches
 			$html .= '<div class="fehler"><strong>Bitte prüfe deine Angaben:</strong><br>' . implode( '<br>', array_map( 'esc_html', $alt['fehler'] ) ) . '</div>';
 		}
 		$html .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-		$html .= '<input type="hidden" name="action" value="hkl_beitritt"><input type="hidden" name="code" value="' . esc_attr( $code ) . '">';
+		$html .= '<input type="hidden" name="action" value="hkl_beitritt">';
+		if ( $einl ) {
+			$html .= '<input type="hidden" name="u" value="' . (int) $einl['u'] . '"><input type="hidden" name="k" value="' . esc_attr( $einl['k'] ) . '">';
+			$vn    = $einl['user']->first_name ? $einl['user']->first_name : $einl['user']->display_name;
+			$html .= '<p class="hinweis">Hallo ' . esc_html( $vn ) . '! Bitte prüfe und ergänze deine Angaben, wähle ein Passwort und bestätige die Teilnahmebedingungen. Was wir schon von dir wissen, ist bereits eingetragen.</p>';
+		} else {
+			$html .= '<input type="hidden" name="code" value="' . esc_attr( $code ) . '">';
+		}
 		$html .= '<div class="hp" aria-hidden="true"><label>Firma<input type="text" name="firma" tabindex="-1" autocomplete="off"></label></div>';
 
 		$html .= '<h3>1. Persönliche Angaben</h3><div class="reihe">';
@@ -277,12 +329,36 @@ Rechtliches
 		$html .= '<div class="text" tabindex="0">' . self::text_html( (string) get_option( self::OPT_TEXT ) ) . '</div>';
 		$html .= '<div id="hkl-jugend" style="display:none"><p class="klein">Du bist unter 18. Eine erziehungsberechtigte Person muss die Teilnahmebedingungen mit dir besprechen und zustimmen.</p>';
 		$html .= '<label for="b-erz">Name der erziehungsberechtigten Person</label><input type="text" id="b-erz" name="erziehungsberechtigt" value="' . $v( 'erziehungsberechtigt' ) . '">';
-		$html .= '<label class="check"><input type="checkbox" name="erz_ok" value="1"> Die erziehungsberechtigte Person hat die Teilnahmebedingungen mit mir besprochen und ist einverstanden.</label></div>';
+		$html .= '<label class="check"><input type="checkbox" name="erz_ok" value="1"> Die erziehungsberechtigte Person hat die Teilnahmebedingungen mit mir besprochen und ist einverstanden.</label>';
+		if ( class_exists( 'HKL_Einwilligung' ) ) {
+			$html .= '<p class="klein">Laut Statuten braucht es zusätzlich die <strong>schriftliche Einwilligung</strong>: <a href="' . esc_url( HKL_Einwilligung::formular_url() ) . '" target="_blank" rel="noopener">📄 Formular zum Ausdrucken</a>. Unterschrieben kannst du es nach der Anmeldung unter «Mein Konto» hochladen oder im Training dem Vorstand abgeben.</p>';
+		}
+		$html .= '</div>';
 		$html .= '<label class="check"><input type="checkbox" name="akzeptiert" value="1" required> Ich habe die Teilnahmebedingungen gelesen und akzeptiere sie. Die Teilnahme erfolgt auf eigene Gefahr.</label>';
+		$stat  = self::statuten_url();
+		if ( $stat ) {
+			$html .= '<h3>5. Vereinsstatuten</h3>';
+			$html .= '<p class="klein">Mit dem Beitritt wirst du Mitglied des Vereins Historische Kampfkunst Luzern. Bitte lies die <a href="' . esc_url( $stat ) . '" target="_blank" rel="noopener">📄 Vereinsstatuten (PDF)</a>.</p>';
+			$html .= '<label class="check"><input type="checkbox" name="statuten" value="1" required> Ich habe die Vereinsstatuten gelesen und akzeptiere sie.</label>';
+		}
 		$html .= '<p class="klein">Deine Angaben sind nur für den Vorstand sichtbar und werden für die Vereinsverwaltung und im Notfall verwendet.</p>';
-		$html .= '<button type="submit">Mitglied werden</button></form>';
+		$html .= '<button type="submit">' . ( $einl ? 'Anmeldung abschliessen' : 'Mitglied werden' ) . '</button></form>';
 		$html .= '<script>(function(){var g=document.getElementById("b-hkl_geburtsdatum"),j=document.getElementById("hkl-jugend");function u(){if(!g.value){j.style.display="none";return;}var d=new Date(g.value),h=new Date(),a=h.getFullYear()-d.getFullYear();if(h<new Date(h.getFullYear(),d.getMonth(),d.getDate()))a--;j.style.display=(a<18)?"":"none";}g.addEventListener("change",u);u();})();</script>';
 		return $html . '</div>';
+	}
+
+	/** Bekannte Angaben eines vorbereiteten Kontos für den Anmeldebogen. */
+	private static function vorausfuellen( $user ) {
+		$w = array(
+			'vorname'     => $user->first_name,
+			'nachname'    => $user->last_name,
+			'email'       => $user->user_email,
+			'ausruestung' => HKL_Trainings::user_status( $user->ID ),
+		);
+		foreach ( array_keys( self::felder() ) as $k ) {
+			$w[ $k ] = (string) get_user_meta( $user->ID, $k, true );
+		}
+		return $w;
 	}
 
 	private static function alter( $geb ) {
@@ -293,7 +369,12 @@ Rechtliches
 	public static function handle() {
 		$code    = isset( $_POST['code'] ) ? sanitize_text_field( wp_unslash( $_POST['code'] ) ) : '';
 		$zurueck = wp_get_referer() ? remove_query_arg( 'f', wp_get_referer() ) : home_url( '/' );
-		if ( ! self::code_ok( $code ) ) {
+		$einl    = isset( $_POST['u'] ) ? self::einladung( $_POST ) : null; // phpcs:ignore WordPress.Security.NonceVerification
+		if ( isset( $_POST['u'] ) && ! $einl ) { // phpcs:ignore WordPress.Security.NonceVerification
+			wp_safe_redirect( $zurueck );
+			exit;
+		}
+		if ( ! $einl && ! self::code_ok( $code ) ) {
 			wp_safe_redirect( $zurueck );
 			exit;
 		}
@@ -339,6 +420,11 @@ Rechtliches
 		}
 		if ( ! is_email( $w['email'] ) ) {
 			$fehler[] = 'Gültige E-Mail-Adresse angeben.';
+		} elseif ( $einl ) {
+			$frei = email_exists( $w['email'] );
+			if ( $frei && (int) $frei !== (int) $einl['u'] ) {
+				$fehler[] = 'Diese E-Mail-Adresse gehört schon zu einem anderen Konto. Bitte gib deine eigene Adresse an oder melde dich beim Vorstand.';
+			}
 		} elseif ( email_exists( $w['email'] ) || username_exists( $w['email'] ) ) {
 			$fehler[] = 'Für diese E-Mail-Adresse gibt es schon ein Konto. Bitte logge dich ein oder nutze «Passwort vergessen».';
 		}
@@ -354,6 +440,9 @@ Rechtliches
 		if ( empty( $p['akzeptiert'] ) ) {
 			$fehler[] = 'Bitte die Teilnahmebedingungen akzeptieren.';
 		}
+		if ( self::statuten_url() && empty( $p['statuten'] ) ) {
+			$fehler[] = 'Bitte die Vereinsstatuten lesen und akzeptieren.';
+		}
 
 		if ( $fehler ) {
 			$f = wp_generate_password( 12, false, false );
@@ -362,18 +451,22 @@ Rechtliches
 			exit;
 		}
 
-		$user_id = wp_insert_user(
-			array(
-				'user_login'           => $w['email'],
-				'user_email'           => $w['email'],
-				'user_pass'            => $pw1,
-				'first_name'           => $w['vorname'],
-				'last_name'            => $w['nachname'],
-				'display_name'         => trim( $w['vorname'] . ' ' . $w['nachname'] ),
-				'role'                 => HKL_Trainings::ROLE,
-				'show_admin_bar_front' => 'false',
-			)
-		);
+		if ( $einl ) {
+			$user_id = self::einladung_abschliessen( $einl['u'], $w, $pw1 );
+		} else {
+			$user_id = wp_insert_user(
+				array(
+					'user_login'           => $w['email'],
+					'user_email'           => $w['email'],
+					'user_pass'            => $pw1,
+					'first_name'           => $w['vorname'],
+					'last_name'            => $w['nachname'],
+					'display_name'         => trim( $w['vorname'] . ' ' . $w['nachname'] ),
+					'role'                 => HKL_Trainings::ROLE,
+					'show_admin_bar_front' => 'false',
+				)
+			);
+		}
 		if ( is_wp_error( $user_id ) ) {
 			wp_die( esc_html( 'Das Konto konnte nicht angelegt werden: ' . $user_id->get_error_message() ) );
 		}
@@ -392,8 +485,11 @@ Rechtliches
 				'erziehungsberechtigt' => $alter < 18 ? $w['erziehungsberechtigt'] : '',
 			)
 		);
+		if ( self::statuten_url() ) {
+			update_user_meta( $user_id, 'hkl_statuten', array( 'akzeptiert_am' => current_time( 'mysql' ), 'datei' => self::statuten_url() ) );
+		}
 
-		self::mail_vorstand( $user_id, $w );
+		self::mail_vorstand( $user_id, $w, (bool) $einl );
 		do_action( 'hkl_neues_mitglied', $user_id );
 
 		wp_set_current_user( $user_id );
@@ -407,6 +503,26 @@ Rechtliches
 	/* ------------------------------------------------------------------ *
 	 * Mail an den Vorstand mit vCard
 	 * ------------------------------------------------------------------ */
+
+	/** Vorbereitetes Konto mit den Angaben aus dem Bogen ergänzen und den persönlichen Link verbrauchen. */
+	private static function einladung_abschliessen( $user_id, $w, $pw ) {
+		$r = wp_update_user(
+			array(
+				'ID'           => (int) $user_id,
+				'user_email'   => $w['email'],
+				'first_name'   => $w['vorname'],
+				'last_name'    => $w['nachname'],
+				'display_name' => trim( $w['vorname'] . ' ' . $w['nachname'] ),
+			)
+		);
+		if ( is_wp_error( $r ) ) {
+			return $r;
+		}
+		wp_set_password( $pw, $user_id );
+		delete_user_meta( $user_id, HKL_Einladungen::META_HASH );
+		delete_user_meta( $user_id, HKL_Einladungen::META_BIS );
+		return (int) $user_id;
+	}
 
 	private static function vcard( $w ) {
 		$e = function ( $s ) {
@@ -432,18 +548,21 @@ Rechtliches
 		return implode( "\r\n", $z ) . "\r\n";
 	}
 
-	private static function mail_vorstand( $user_id, $w ) {
+	private static function mail_vorstand( $user_id, $w, $einladung = false ) {
 		$an = (string) get_option( self::OPT_MAIL, get_option( 'admin_email' ) );
 		if ( ! is_email( $an ) ) {
 			return;
 		}
 		$name  = trim( $w['vorname'] . ' ' . $w['nachname'] );
-		$text  = "Neues Mitglied über den Beitrittslink:\n\n";
+		$text  = $einladung ? "Anmeldung über den persönlichen Link (Jahresrechnung) abgeschlossen:\n\n" : "Neues Mitglied über den Beitrittslink:\n\n";
 		$text .= "Name: {$name}\nTelefon: {$w['hkl_telefon']}\nE-Mail: {$w['email']}\nAdresse: {$w['hkl_strasse']}, {$w['hkl_plz']} {$w['hkl_ort']}\n";
 		$text .= 'Geburtsdatum: ' . ( $w['hkl_geburtsdatum'] ? wp_date( 'd.m.Y', strtotime( $w['hkl_geburtsdatum'] . ' 12:00' ) ) : '' ) . "\n";
 		$text .= 'Ausrüstung: ' . HKL_Trainings::stati()[ $w['ausruestung'] ]['label'] . "\n\n";
 		$text .= "Der Kontakt hängt als vCard an: öffnen bzw. auf dem Handy speichern, dann kannst du die Person in die WhatsApp-Gruppe aufnehmen.\n";
-		$text .= "Nicht vergessen: in der Tabelle «Finanzen» eintragen und Jahresbeitrag in Rechnung stellen.\n\n";
+		if ( ! $einladung ) {
+			$text .= "Nicht vergessen: in der Tabelle «Finanzen» eintragen und Jahresbeitrag in Rechnung stellen.\n";
+		}
+		$text .= "\n";
 		$text .= 'Notfallkontakt und medizinische Angaben stehen im Benutzerprofil: ' . admin_url( 'user-edit.php?user_id=' . (int) $user_id ) . "\n";
 
 		$vcf   = self::vcard( $w );
@@ -452,7 +571,7 @@ Rechtliches
 			$phpmailer->addStringAttachment( $vcf, $datei, 'base64', 'text/vcard' );
 		};
 		add_action( 'phpmailer_init', $hook );
-		wp_mail( $an, 'Neues Mitglied: ' . $name, $text );
+		wp_mail( $an, ( $einladung ? 'Anmeldung abgeschlossen: ' : 'Neues Mitglied: ' ) . $name, $text );
 		remove_action( 'phpmailer_init', $hook );
 	}
 
@@ -487,6 +606,9 @@ Rechtliches
 						<label><input type="checkbox" name="neu" value="1"> Neuen Link erzeugen (der bisherige funktioniert dann nicht mehr)</label></td></tr>
 					<tr><th><label for="mail">Benachrichtigung an</label></th>
 						<td><input type="email" class="regular-text" id="mail" name="mail" value="<?php echo esc_attr( get_option( self::OPT_MAIL ) ); ?>"></td></tr>
+					<tr><th><label for="statuten">Vereinsstatuten (PDF-Adresse)</label></th>
+						<td><input type="url" class="large-text" id="statuten" name="statuten" value="<?php echo esc_attr( get_option( self::OPT_STAT, '' ) ); ?>" placeholder="<?php echo esc_attr( home_url( '/wp-content/uploads/…/HKL-Statuten-2020.pdf' ) ); ?>">
+						<p class="description">PDF in der Mediathek hochladen und die Adresse hier einfügen. Dann verlinkt der Anmeldebogen die Statuten mit Pflicht-Häkchen «gelesen und akzeptiert». Leer lassen = kein Statuten-Häkchen.</p></td></tr>
 					<tr><th><label for="text">Teilnahmebedingungen</label></th>
 						<td><textarea id="text" name="text" rows="18" class="large-text"><?php echo esc_textarea( get_option( self::OPT_TEXT ) ); ?></textarea>
 						<p class="description">Jede Fassung wird archiviert. Pro Mitglied wird gespeichert, wann es welche Fassung akzeptiert hat.</p></td></tr>
@@ -513,6 +635,9 @@ Rechtliches
 		if ( isset( $p['text'] ) && '' !== trim( $p['text'] ) ) {
 			update_option( self::OPT_TEXT, sanitize_textarea_field( $p['text'] ) );
 		}
+		if ( isset( $p['statuten'] ) ) {
+			update_option( self::OPT_STAT, esc_url_raw( trim( $p['statuten'] ) ) );
+		}
 		wp_safe_redirect( admin_url( 'users.php?page=hkl-beitritt&ok=1' ) );
 		exit;
 	}
@@ -533,6 +658,10 @@ Rechtliches
 		}
 		if ( is_array( $h ) ) {
 			echo '<tr><th>Teilnahmebedingungen</th><td>akzeptiert am ' . esc_html( wp_date( 'd.m.Y H:i', strtotime( get_gmt_from_date( $h['akzeptiert_am'] ) ) ) ) . ' (Fassung ' . esc_html( $h['version'] ) . ')' . ( ! empty( $h['erziehungsberechtigt'] ) ? '<br>Einverständnis erziehungsberechtigte Person: ' . esc_html( $h['erziehungsberechtigt'] ) : '' ) . '</td></tr>';
+		}
+		$st = get_user_meta( $user->ID, 'hkl_statuten', true );
+		if ( is_array( $st ) && ! empty( $st['akzeptiert_am'] ) ) {
+			echo '<tr><th>Vereinsstatuten</th><td>gelesen und akzeptiert am ' . esc_html( wp_date( 'd.m.Y H:i', strtotime( get_gmt_from_date( $st['akzeptiert_am'] ) ) ) ) . '</td></tr>';
 		}
 		echo '</table>';
 	}

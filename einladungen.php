@@ -2,10 +2,10 @@
 /**
  * Mitglieder-Import und persönliche Einladungslinks.
  *
- * Ablauf: Vorstand importiert eine CSV (Vorname, Nachname, E-Mail) → Konten mit Rolle «Mitglied»
- * werden angelegt, ohne dass WordPress E-Mails verschickt → CSV mit persönlichen Links wird
- * heruntergeladen und in die Beitragsmail eingesetzt. Das Mitglied klickt den Link, wählt
- * Passwort und Ausrüstung und ist sofort eingeloggt.
+ * Ablauf: Vorstand importiert eine CSV (Vorname, Nachname, E-Mail, optional Adresse usw.) → Konten
+ * mit Rolle «Mitglied» werden angelegt, ohne dass WordPress E-Mails verschickt → CSV mit persönlichen
+ * Links wird heruntergeladen und in die Beitragsmail eingesetzt. Das Mitglied klickt den Link, füllt
+ * den ganzen Anmeldebogen aus (bekannte Angaben sind vorausgefüllt) und ist danach eingeloggt.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -59,6 +59,51 @@ final class HKL_Einladungen {
 		);
 	}
 
+	/** Für den Anmeldebogen (HKL_Beitritt): ist der persönliche Link gültig? */
+	public static function token_ok( $user_id, $token ) {
+		return self::pruefe_token( (int) $user_id, (string) $token );
+	}
+
+	/** Optionale Import-Spalten: Kopfzeilen-Varianten => Profilfeld. */
+	private static function zusatz_spalten() {
+		return array(
+			'strasse'        => 'hkl_strasse',
+			'adresse'        => 'hkl_strasse',
+			'strasseundnr'   => 'hkl_strasse',
+			'plz'            => 'hkl_plz',
+			'postleitzahl'   => 'hkl_plz',
+			'ort'            => 'hkl_ort',
+			'wohnort'        => 'hkl_ort',
+			'geburtsdatum'   => 'hkl_geburtsdatum',
+			'geburtstag'     => 'hkl_geburtsdatum',
+			'telefon'        => 'hkl_telefon',
+			'tel'            => 'hkl_telefon',
+			'mobile'         => 'hkl_telefon',
+			'natel'          => 'hkl_telefon',
+			'handy'          => 'hkl_telefon',
+			'notfallkontakt' => 'hkl_notfall_name',
+			'notfallname'    => 'hkl_notfall_name',
+			'notfalltelefon' => 'hkl_notfall_tel',
+			'notfalltel'     => 'hkl_notfall_tel',
+		);
+	}
+
+	/** Geburtsdatum aus 31.12.1990, 31.12.90 oder 1990-12-31 in JJJJ-MM-TT umwandeln. */
+	private static function datum( $s ) {
+		$s = trim( (string) $s );
+		if ( preg_match( '/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $s, $m ) ) {
+			list( , $j, $mo, $t ) = $m;
+		} elseif ( preg_match( '/^(\d{1,2})[.\/](\d{1,2})[.\/](\d{2}|\d{4})$/', $s, $m ) ) {
+			list( , $t, $mo, $j ) = $m;
+			if ( strlen( $j ) === 2 ) {
+				$j = ( (int) $j > (int) wp_date( 'y' ) ? '19' : '20' ) . $j;
+			}
+		} else {
+			return '';
+		}
+		return checkdate( (int) $mo, (int) $t, (int) $j ) ? sprintf( '%04d-%02d-%02d', $j, $mo, $t ) : '';
+	}
+
 	private static function pruefe_token( $user_id, $token ) {
 		$hash = (string) get_user_meta( $user_id, self::META_HASH, true );
 		$bis  = (int) get_user_meta( $user_id, self::META_BIS, true );
@@ -95,6 +140,8 @@ final class HKL_Einladungen {
 			}
 		}
 		$idx  = array( 'vorname' => 0, 'nachname' => 1, 'email' => 2 );
+		$zus  = array();
+		$map  = self::zusatz_spalten();
 		$kopf = array_map( 'strtolower', array_map( 'trim', str_getcsv( $erste, $trenn ) ) );
 		$hat_kopf = false;
 		foreach ( $kopf as $i => $k ) {
@@ -108,6 +155,8 @@ final class HKL_Einladungen {
 			} elseif ( in_array( $k, array( 'email', 'mail', 'emailadresse' ), true ) ) {
 				$idx['email'] = $i;
 				$hat_kopf     = true;
+			} elseif ( isset( $map[ $k ] ) && ! in_array( $map[ $k ], $zus, true ) ) {
+				$zus[ $i ] = $map[ $k ];
 			}
 		}
 		if ( $hat_kopf ) {
@@ -119,11 +168,24 @@ final class HKL_Einladungen {
 				continue;
 			}
 			$f     = array_map( 'trim', str_getcsv( $z, $trenn ) );
-			$out[] = array(
+			$zeile = array(
 				'vorname'  => isset( $f[ $idx['vorname'] ] ) ? sanitize_text_field( $f[ $idx['vorname'] ] ) : '',
 				'nachname' => isset( $f[ $idx['nachname'] ] ) ? sanitize_text_field( $f[ $idx['nachname'] ] ) : '',
 				'email'    => isset( $f[ $idx['email'] ] ) ? sanitize_text_field( $f[ $idx['email'] ] ) : '',
+				'profil'   => array(),
 			);
+			if ( $hat_kopf ) {
+				foreach ( $zus as $i => $feld ) {
+					$wert = isset( $f[ $i ] ) ? sanitize_text_field( $f[ $i ] ) : '';
+					if ( 'hkl_geburtsdatum' === $feld ) {
+						$wert = self::datum( $wert );
+					}
+					if ( '' !== $wert ) {
+						$zeile['profil'][ $feld ] = $wert;
+					}
+				}
+			}
+			$out[] = $zeile;
 		}
 		return $out;
 	}
@@ -177,11 +239,12 @@ final class HKL_Einladungen {
 
 			<h2>1. Mitglieder importieren</h2>
 			<p>Eine Zeile pro Mitglied mit <strong>Vorname; Nachname; E-Mail</strong>. Du kannst die Spalten direkt aus der Tabelle «Finanzen» kopieren und hier einfügen (eine Kopfzeile ist erlaubt). Es werden <strong>keine E-Mails verschickt</strong>.</p>
-			<p>Nach dem Import lädt dein Browser eine CSV-Datei mit dem persönlichen Einladungslink jedes Mitglieds herunter. Diese Links setzt du in die Beitragsmail ein. Bereits vorhandene Konten werden nicht doppelt angelegt, erhalten aber einen neuen Link.</p>
+			<p>Optional mit Kopfzeile weitere Spalten: <strong>Strasse, PLZ, Ort, Geburtsdatum, Telefon, Notfallkontakt, Notfalltelefon</strong> (Reihenfolge egal). Diese Angaben sind im Anmeldebogen bereits eingetragen, das Mitglied prüft und ergänzt sie nur noch. Bei bestehenden Konten werden nur leere Felder ergänzt.</p>
+			<p>Nach dem Import lädt dein Browser eine CSV-Datei mit dem persönlichen Einladungslink jedes Mitglieds herunter. Diese Links setzt du in die Beitragsmail ein. Über den Link füllt das Mitglied den ganzen Anmeldebogen aus (Personalien, Notfallkontakt, Passwort, Ausrüstung, Teilnahmebedingungen). Bereits vorhandene Konten werden nicht doppelt angelegt, erhalten aber einen neuen Link.</p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="hkl_import">
 				<?php wp_nonce_field( 'hkl_import' ); ?>
-				<textarea name="csv" rows="10" class="large-text code" placeholder="Vorname;Nachname;E-Mail&#10;Anna;Muster;anna@example.ch"></textarea>
+				<textarea name="csv" rows="10" class="large-text code" placeholder="Vorname;Nachname;E-Mail;Strasse;PLZ;Ort;Geburtsdatum;Telefon&#10;Anna;Muster;anna@example.ch;Musterweg 1;6000;Luzern;31.12.1990;079 123 45 67"></textarea>
 				<p><label><input type="checkbox" name="bestehend" value="1" checked> <strong>Bestehende Mitglieder:</strong> keine Willkommensmail, wenn sie ihr Konto aktivieren (sie erhalten den Link mit der Jahresrechnung)</label><br><span class="description">Häkchen nur entfernen, wenn du ganz neue Mitglieder importierst.</span></p>
 				<?php submit_button( 'Importieren und Links herunterladen' ); ?>
 			</form>
@@ -280,6 +343,7 @@ final class HKL_Einladungen {
 				if ( $best ) {
 					update_user_meta( $user->ID, 'hkl_bestehend', '1' );
 				}
+				self::profil_speichern( $user->ID, $d['profil'], false );
 				$status = get_user_meta( $user->ID, self::META_AKT, true ) ? 'bestehend, bereits aktiviert' : 'bestehend';
 				$rows[] = self::zeile( $user, $d['vorname'], $d['nachname'], $status );
 				continue;
@@ -303,6 +367,7 @@ final class HKL_Einladungen {
 			if ( $best ) {
 				update_user_meta( $id, 'hkl_bestehend', '1' );
 			}
+			self::profil_speichern( $id, $d['profil'], true );
 			$rows[] = self::zeile( get_userdata( $id ), $d['vorname'], $d['nachname'], 'neu angelegt' );
 		}
 		if ( ! $rows ) {
@@ -310,6 +375,15 @@ final class HKL_Einladungen {
 			exit;
 		}
 		self::csv_download( $rows, 'einladungslinks-' . wp_date( 'Y-m-d' ) . '.csv' );
+	}
+
+	/** Importierte Profilangaben speichern. Bei bestehenden Konten nur leere Felder ergänzen. */
+	private static function profil_speichern( $user_id, $profil, $ueberschreiben ) {
+		foreach ( (array) $profil as $k => $v ) {
+			if ( $ueberschreiben || '' === (string) get_user_meta( $user_id, $k, true ) ) {
+				update_user_meta( $user_id, $k, $v );
+			}
+		}
 	}
 
 	public static function handle_links_neu() {
@@ -345,6 +419,15 @@ final class HKL_Einladungen {
 			login_header( 'Konto aktivieren', '<p class="message">' . esc_html( $text ) . '</p>' );
 			echo '<p id="nav"><a href="' . esc_url( HKL_Konto::login_url( self::ziel_url() ) ) . '">Zum Login</a> | <a href="' . esc_url( wp_lostpassword_url() ) . '">Passwort vergessen?</a></p>';
 			login_footer();
+			exit;
+		}
+
+		// Seit 2.33: Der persönliche Link führt zum ganzen Anmeldebogen (Personalien, Notfallkontakt,
+		// Teilnahmebedingungen), vorausgefüllt mit den bekannten Angaben. Das kurze Formular unten
+		// bleibt nur als Rückfall, falls die Seite «Beitritt» fehlt.
+		$bogen = class_exists( 'HKL_Beitritt' ) ? HKL_Beitritt::einladung_url( $user_id, $token ) : '';
+		if ( $bogen ) {
+			wp_safe_redirect( $bogen );
 			exit;
 		}
 

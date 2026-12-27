@@ -256,6 +256,7 @@ final class HKL_Konto {
 			$html .= '<div class="' . ( $texte[ $msg ][1] ? 'hkl-okbox' : 'hkl-fehlerbox' ) . '">' . esc_html( $texte[ $msg ][0] ) . '</div>';
 		}
 		$html .= class_exists( 'HKL_Willkommen' ) ? HKL_Willkommen::kasten() : '';
+		$html .= class_exists( 'HKL_Einwilligung' ) ? HKL_Einwilligung::kasten() : '';
 
 		// Menü.
 		if ( class_exists( 'HKL_Willkommen' ) && HKL_Willkommen::link() ) {
