@@ -17,6 +17,7 @@ final class HKL_Beitritt {
 	const OPT_TEXT   = 'hkl_haftung_text';
 	const OPT_ARCHIV = 'hkl_haftung_archiv';
 	const OPT_SEITE  = 'hkl_seite_beitritt';
+	const OPT_STAT   = 'hkl_statuten_url';
 	const META_VERST = '_hkl_versteckt';
 
 	/** Profilfelder: Schlüssel => [Bezeichnung, Pflicht, Typ]. */
@@ -146,6 +147,12 @@ Rechtliches
 			return '';
 		}
 		return add_query_arg( array( 'u' => (int) $user_id, 'k' => $token ), get_permalink( $id ) );
+	}
+
+	/** Adresse des Statuten-PDFs (Einstellung unter Benutzer › Beitrittslink), leer = kein Statuten-Häkchen. */
+	public static function statuten_url() {
+		$u = (string) get_option( self::OPT_STAT, '' );
+		return wp_http_validate_url( $u ) ? $u : '';
 	}
 
 	public static function verstecken( $pages ) {
@@ -324,6 +331,12 @@ Rechtliches
 		$html .= '<label for="b-erz">Name der erziehungsberechtigten Person</label><input type="text" id="b-erz" name="erziehungsberechtigt" value="' . $v( 'erziehungsberechtigt' ) . '">';
 		$html .= '<label class="check"><input type="checkbox" name="erz_ok" value="1"> Die erziehungsberechtigte Person hat die Teilnahmebedingungen mit mir besprochen und ist einverstanden.</label></div>';
 		$html .= '<label class="check"><input type="checkbox" name="akzeptiert" value="1" required> Ich habe die Teilnahmebedingungen gelesen und akzeptiere sie. Die Teilnahme erfolgt auf eigene Gefahr.</label>';
+		$stat  = self::statuten_url();
+		if ( $stat ) {
+			$html .= '<h3>5. Vereinsstatuten</h3>';
+			$html .= '<p class="klein">Mit dem Beitritt wirst du Mitglied des Vereins Historische Kampfkunst Luzern. Bitte lies die <a href="' . esc_url( $stat ) . '" target="_blank" rel="noopener">📄 Vereinsstatuten (PDF)</a>.</p>';
+			$html .= '<label class="check"><input type="checkbox" name="statuten" value="1" required> Ich habe die Vereinsstatuten gelesen und akzeptiere sie.</label>';
+		}
 		$html .= '<p class="klein">Deine Angaben sind nur für den Vorstand sichtbar und werden für die Vereinsverwaltung und im Notfall verwendet.</p>';
 		$html .= '<button type="submit">' . ( $einl ? 'Anmeldung abschliessen' : 'Mitglied werden' ) . '</button></form>';
 		$html .= '<script>(function(){var g=document.getElementById("b-hkl_geburtsdatum"),j=document.getElementById("hkl-jugend");function u(){if(!g.value){j.style.display="none";return;}var d=new Date(g.value),h=new Date(),a=h.getFullYear()-d.getFullYear();if(h<new Date(h.getFullYear(),d.getMonth(),d.getDate()))a--;j.style.display=(a<18)?"":"none";}g.addEventListener("change",u);u();})();</script>';
@@ -423,6 +436,9 @@ Rechtliches
 		if ( empty( $p['akzeptiert'] ) ) {
 			$fehler[] = 'Bitte die Teilnahmebedingungen akzeptieren.';
 		}
+		if ( self::statuten_url() && empty( $p['statuten'] ) ) {
+			$fehler[] = 'Bitte die Vereinsstatuten lesen und akzeptieren.';
+		}
 
 		if ( $fehler ) {
 			$f = wp_generate_password( 12, false, false );
@@ -465,6 +481,9 @@ Rechtliches
 				'erziehungsberechtigt' => $alter < 18 ? $w['erziehungsberechtigt'] : '',
 			)
 		);
+		if ( self::statuten_url() ) {
+			update_user_meta( $user_id, 'hkl_statuten', array( 'akzeptiert_am' => current_time( 'mysql' ), 'datei' => self::statuten_url() ) );
+		}
 
 		self::mail_vorstand( $user_id, $w, (bool) $einl );
 		do_action( 'hkl_neues_mitglied', $user_id );
@@ -583,6 +602,9 @@ Rechtliches
 						<label><input type="checkbox" name="neu" value="1"> Neuen Link erzeugen (der bisherige funktioniert dann nicht mehr)</label></td></tr>
 					<tr><th><label for="mail">Benachrichtigung an</label></th>
 						<td><input type="email" class="regular-text" id="mail" name="mail" value="<?php echo esc_attr( get_option( self::OPT_MAIL ) ); ?>"></td></tr>
+					<tr><th><label for="statuten">Vereinsstatuten (PDF-Adresse)</label></th>
+						<td><input type="url" class="large-text" id="statuten" name="statuten" value="<?php echo esc_attr( get_option( self::OPT_STAT, '' ) ); ?>" placeholder="<?php echo esc_attr( home_url( '/wp-content/uploads/…/HKL-Statuten-2020.pdf' ) ); ?>">
+						<p class="description">PDF in der Mediathek hochladen und die Adresse hier einfügen. Dann verlinkt der Anmeldebogen die Statuten mit Pflicht-Häkchen «gelesen und akzeptiert». Leer lassen = kein Statuten-Häkchen.</p></td></tr>
 					<tr><th><label for="text">Teilnahmebedingungen</label></th>
 						<td><textarea id="text" name="text" rows="18" class="large-text"><?php echo esc_textarea( get_option( self::OPT_TEXT ) ); ?></textarea>
 						<p class="description">Jede Fassung wird archiviert. Pro Mitglied wird gespeichert, wann es welche Fassung akzeptiert hat.</p></td></tr>
@@ -609,6 +631,9 @@ Rechtliches
 		if ( isset( $p['text'] ) && '' !== trim( $p['text'] ) ) {
 			update_option( self::OPT_TEXT, sanitize_textarea_field( $p['text'] ) );
 		}
+		if ( isset( $p['statuten'] ) ) {
+			update_option( self::OPT_STAT, esc_url_raw( trim( $p['statuten'] ) ) );
+		}
 		wp_safe_redirect( admin_url( 'users.php?page=hkl-beitritt&ok=1' ) );
 		exit;
 	}
@@ -629,6 +654,10 @@ Rechtliches
 		}
 		if ( is_array( $h ) ) {
 			echo '<tr><th>Teilnahmebedingungen</th><td>akzeptiert am ' . esc_html( wp_date( 'd.m.Y H:i', strtotime( get_gmt_from_date( $h['akzeptiert_am'] ) ) ) ) . ' (Fassung ' . esc_html( $h['version'] ) . ')' . ( ! empty( $h['erziehungsberechtigt'] ) ? '<br>Einverständnis erziehungsberechtigte Person: ' . esc_html( $h['erziehungsberechtigt'] ) : '' ) . '</td></tr>';
+		}
+		$st = get_user_meta( $user->ID, 'hkl_statuten', true );
+		if ( is_array( $st ) && ! empty( $st['akzeptiert_am'] ) ) {
+			echo '<tr><th>Vereinsstatuten</th><td>gelesen und akzeptiert am ' . esc_html( wp_date( 'd.m.Y H:i', strtotime( get_gmt_from_date( $st['akzeptiert_am'] ) ) ) ) . '</td></tr>';
 		}
 		echo '</table>';
 	}

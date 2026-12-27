@@ -9,6 +9,7 @@ Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen 
 - Der Import unter **Benutzer › Mitglieder einladen** versteht mit Kopfzeile zusätzliche Spalten: *Strasse, PLZ, Ort, Geburtsdatum, Telefon, Notfallkontakt, Notfalltelefon*. Bei bestehenden Konten werden nur leere Felder ergänzt.
 - Der Vorstand erhält nach jeder abgeschlossenen Anmeldung eine Mail «Anmeldung abgeschlossen» mit der vCard. Bestehende Mitglieder (Häkchen beim Import) erhalten weiterhin keine Willkommensmail.
 - Bereits verschickte Links funktionieren weiter und führen ebenfalls zum ganzen Bogen.
+- **Vereinsstatuten**: Unter *Benutzer › Beitrittslink* lässt sich die Adresse des Statuten-PDFs eintragen. Dann zeigt der Anmeldebogen (Beitrittslink und persönlicher Link) einen Abschnitt «Vereinsstatuten» mit Link und dem Pflicht-Häkchen «gelesen und akzeptiert». Datum der Zustimmung steht im Benutzerprofil. Feld leer = kein Statuten-Häkchen.
 
 ## Neu in Version 2.32
 
