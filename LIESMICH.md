@@ -2,6 +2,12 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.36
+
+- **Ehrenmitglieder und 100 % Ermässigung:** Wer nichts bezahlt, erhält trotzdem eine Beitragsrechnung über CHF 0. Sie gilt sofort als erledigt, wird also nie fällig, nie gemahnt und zeigt kein TWINT und keine QR-Rechnung.
+- Diese Mitglieder bekommen auch die Jahresrechnungs-Mail samt persönlichem Anmeldelink, mit demselben Text wie alle anderen. Der Zahlungsteil fällt automatisch weg: Sätze mit {rhythmus} und Absätze mit {link}, {betrag}, {faellig}, {summe}, TWINT, QR-Rechnung oder Raten. In der Rechnungsliste steht «CHF 0.00, nichts zu bezahlen».
+- Eine Rechnung über CHF 0 sperrt spätere Anpassungen nicht (Ermässigung oder Rhythmus ändern).
+
 ## Neu in Version 2.35
 
 - **Zahlungsrhythmus nachträglich ändern**: Wechselt ein Mitglied (oder der Kassier) den Rhythmus, wird die noch offene Beitragsrechnung des laufenden und des nächsten Jahres automatisch neu aufgeteilt. Der Jahresbeitrag bleibt gleich, die Jahresrechnungs-Mail wird nicht nochmals verschickt. Unverändert bleibt eine Rechnung, wenn sie bezahlt ist, ihr Betrag geändert wurde (z.B. Teilzahlung) oder das Mitglied schon «Mit TWINT bezahlen» angetippt bzw. die QR-Rechnung geöffnet hat. Dann gilt der neue Rhythmus ab der nächsten Rechnung.

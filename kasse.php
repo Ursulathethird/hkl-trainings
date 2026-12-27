@@ -155,7 +155,7 @@ final class HKL_Kasse {
 			$frei  = true;
 			foreach ( $rs as $rg ) {
 				$summe += (float) $rg->betrag;
-				if ( $rg->bezahlt_am || isset( $start[ (int) $rg->id ] ) ) {
+				if ( self::gesperrt_durch( $rg ) || isset( $start[ (int) $rg->id ] ) ) {
 					$frei = false;
 				}
 			}
@@ -238,6 +238,9 @@ final class HKL_Kasse {
 			return false;
 		}
 		list( $betrag_jahr, $faellig_jahr, $hinweis ) = HKL_Verein::beitrag_fuer( $uid, $jahr );
+		if ( $betrag_jahr <= 0 ) {
+			return self::nullrechnung( $user, $jahr, $faellig_jahr, $hinweis );
+		}
 		$bis       = (int) get_user_meta( $uid, 'hkl_jb_' . $jahr . '_bis', true );
 		$summe     = (float) get_user_meta( $uid, 'hkl_jb_' . $jahr . '_summe', true );
 		$ein       = HKL_Verein::eintritt( $uid );
@@ -286,6 +289,30 @@ final class HKL_Kasse {
 			update_user_meta( $uid, 'hkl_jb_' . $jahr, current_time( 'mysql' ) );
 		}
 		return true;
+	}
+
+	/**
+	 * Beitrag 0 (z. B. Ehrenmitglied mit 100 % Ermässigung): Rechnung über CHF 0 anlegen, die sofort als erledigt
+	 * gilt. So erscheint sie in «Meine Zahlungen» und in der Jahresrechnung, wird aber nie fällig oder gemahnt.
+	 */
+	private static function nullrechnung( $user, $jahr, $faellig, $hinweis ) {
+		global $wpdb;
+		$t     = HKL_Zahlungen::table();
+		$email = strtolower( $user->user_email );
+		$bez   = 'Jahresbeitrag ' . (int) $jahr;
+		$da    = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t} WHERE email = %s AND bezeichnung = %s", $email, $bez ) ); // phpcs:ignore WordPress.DB
+		if ( ! $da ) {
+			$wpdb->insert( $t, array( 'email' => $email, 'bezeichnung' => $bez, 'betrag' => 0, 'faellig' => $faellig, 'bezahlt_am' => current_time( 'Y-m-d' ), 'notiz' => trim( $hinweis . ' · nichts zu bezahlen', ' ·' ), 'referenz' => '', 'updated_at' => current_time( 'mysql' ) ) ); // phpcs:ignore WordPress.DB
+		}
+		update_user_meta( $user->ID, 'hkl_jb_' . $jahr . '_bis', 12 );
+		update_user_meta( $user->ID, 'hkl_jb_' . $jahr . '_summe', '0' );
+		update_user_meta( $user->ID, 'hkl_jb_' . $jahr, current_time( 'mysql' ) );
+		return true;
+	}
+
+	/** Eine Rechnung über CHF 0 sperrt keine Anpassung, auch wenn sie als erledigt markiert ist. */
+	public static function gesperrt_durch( $r ) {
+		return $r->bezahlt_am && abs( (float) $r->betrag ) > 0.004;
 	}
 
 	/* ------------------------------------------------------------------ *
