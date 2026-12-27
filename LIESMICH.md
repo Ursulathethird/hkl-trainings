@@ -2,6 +2,11 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.34: Anmeldelink in der Jahresrechnung
+
+- Neuer Platzhalter **{anmeldelink}** im Mailtext der Jahresrechnung: persönlicher Link zum Anmeldebogen für Mitglieder, deren Konto noch nicht aktiviert ist. Bei Mitgliedern mit aktiviertem Konto fällt der ganze Absatz mit dem Platzhalter weg.
+- Der Link wird erst beim echten Versand erzeugt. Die Testmail zeigt nur einen Platzhalter, damit kein Link ungültig wird (jeder neue Link ersetzt den vorherigen).
+
 ## Neu in Version 2.33: Ganzer Anmeldebogen über den persönlichen Link
 
 - Der persönliche Link aus der Jahresrechnung führt jetzt zum **ganzen Anmeldebogen**: Personalien, Notfallkontakt, medizinische Hinweise, Passwort, Ausrüstung und Teilnahmebedingungen (bei unter 18 mit Einverständnis der erziehungsberechtigten Person). Erst danach ist das Konto aktiv.

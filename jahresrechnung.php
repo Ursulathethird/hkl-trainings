@@ -32,7 +32,7 @@ final class HKL_Jahresrechnung {
 		return array_merge(
 			array(
 				'betreff' => 'Mitgliederbeitrag {jahr} – Historische Kampfkunst Luzern',
-				'text'    => "Hallo {vorname}\n\nEin neues Fechtjahr beginnt, vielen Dank, dass du dabei bist!\n\nDein Mitgliederbeitrag {jahr} beträgt {jahresbeitrag}. Du bezahlst {rhythmus}. Deine Rechnung:\n\n{rechnungen}\n\nZahlen kannst du ganz einfach unter «Meine Zahlungen» mit TWINT oder der QR-Rechnung:\n{link}\n\nBei Fragen melde dich jederzeit beim Kassier.\n\nSportliche Grüsse\nHistorische Kampfkunst Luzern",
+				'text'    => "Hallo {vorname}\n\nEin neues Fechtjahr beginnt, vielen Dank, dass du dabei bist!\n\nDein Mitgliederbeitrag {jahr} beträgt {jahresbeitrag}. Du bezahlst {rhythmus}. Deine Rechnung:\n\n{rechnungen}\n\nNeu laufen Trainings, Zahlungen und Infos über unsere Website. Bitte melde dich zuerst mit deinem persönlichen Link an und ergänze deine Angaben:\n{anmeldelink}\n\nZahlen kannst du ganz einfach unter «Meine Zahlungen» mit TWINT oder der QR-Rechnung:\n{link}\n\nBei Fragen melde dich jederzeit beim Kassier.\n\nSportliche Grüsse\nHistorische Kampfkunst Luzern",
 				'datum'   => (int) $jahr . '-01-01',
 				'zeit'    => '08:00',
 				'scharf'  => '',
@@ -177,7 +177,28 @@ final class HKL_Jahresrechnung {
 	 * Mail
 	 * ------------------------------------------------------------------ */
 
-	public static function mail_fuer( $u, $jahr, $o ) {
+	/**
+	 * Absätze (durch Leerzeilen getrennt), die $platzhalter enthalten, aus dem Text entfernen.
+	 */
+	private static function absatz_weg( $text, $platzhalter ) {
+		$absaetze = preg_split( "/\n[ \t]*\n/", (string) $text );
+		$absaetze = array_filter(
+			$absaetze,
+			function ( $a ) use ( $platzhalter ) {
+				return false === strpos( $a, $platzhalter );
+			}
+		);
+		return implode( "\n\n", $absaetze );
+	}
+
+	/**
+	 * Betreff und Text der Jahresrechnung für ein Mitglied.
+	 *
+	 * {anmeldelink}: persönlicher Link zum Anmeldebogen, nur für noch nicht aktivierte Konten. Bei aktivierten
+	 * Konten fällt der ganze Absatz weg. Ein echter Link wird nur beim Versand erzeugt ($echt = true), weil jeder
+	 * neue Link den vorherigen ungültig macht. Testmail und Vorschau zeigen nur einen Platzhalter.
+	 */
+	public static function mail_fuer( $u, $jahr, $o, $echt = false ) {
 		$rs    = array_filter(
 			self::rechnungen( $u, $jahr ),
 			function ( $r ) {
@@ -197,7 +218,21 @@ final class HKL_Jahresrechnung {
 		if ( $zid ) {
 			$link = get_permalink( $zid );
 		}
+		$text      = (string) $o['text'];
+		$betreff   = (string) $o['betreff'];
+		$anmeldung = '';
+		if ( false !== strpos( $text . $betreff, '{anmeldelink}' ) ) {
+			$aktiv = ! class_exists( 'HKL_Einladungen' ) || get_user_meta( $u->ID, HKL_Einladungen::META_AKT, true );
+			if ( $aktiv ) {
+				$text = self::absatz_weg( $text, '{anmeldelink}' );
+			} elseif ( $echt && $rs ) {
+				$anmeldung = HKL_Einladungen::neuer_link( $u->ID );
+			} else {
+				$anmeldung = '[persönlicher Anmeldelink, wird erst beim Versand erzeugt]';
+			}
+		}
 		$ersetzen = array(
+			'{anmeldelink}'   => $anmeldung,
 			'{vorname}'       => $u->first_name ? $u->first_name : HKL_Verein::name( $u ),
 			'{name}'          => HKL_Verein::name( $u ),
 			'{jahr}'          => (string) (int) $jahr,
@@ -209,7 +244,7 @@ final class HKL_Jahresrechnung {
 			'{summe}'         => HKL_Zahlungen::chf( $summe ),
 			'{link}'          => $link ? $link : home_url( '/' ),
 		);
-		return array( strtr( $o['betreff'], $ersetzen ), strtr( $o['text'], $ersetzen ), (bool) $rs );
+		return array( strtr( $betreff, $ersetzen ), strtr( $text, $ersetzen ), (bool) $rs );
 	}
 
 	/** Bei jedem Seitenaufruf: ist ein scharf gestellter Versand fällig? */
@@ -252,7 +287,7 @@ final class HKL_Jahresrechnung {
 				$rest++;
 				continue;
 			}
-			list( $betreff, $text, $hat ) = self::mail_fuer( $u, $jahr, $o );
+			list( $betreff, $text, $hat ) = self::mail_fuer( $u, $jahr, $o, true );
 			if ( ! $hat ) {
 				continue; // keine offene Rechnung (z.B. schon bezahlt oder Beitrag 0)
 			}
@@ -551,7 +586,7 @@ final class HKL_Jahresrechnung {
 		$html .= '</div></div>';
 
 		// Schritt 3: Text und Datum.
-		$html .= '<div class="jr-schritt" style="margin-top:18px"><span class="jr-nr">3</span><div style="flex:1;min-width:0"><strong>Text und Versandzeitpunkt</strong><br><small>Platzhalter: {vorname} {name} {jahr} {jahresbeitrag} {betrag} {faellig} {rhythmus} {rechnungen} {summe} {link}</small>';
+		$html .= '<div class="jr-schritt" style="margin-top:18px"><span class="jr-nr">3</span><div style="flex:1;min-width:0"><strong>Text und Versandzeitpunkt</strong><br><small>Platzhalter: {vorname} {name} {jahr} {jahresbeitrag} {betrag} {faellig} {rhythmus} {rechnungen} {summe} {link} {anmeldelink}</small><br><small>{anmeldelink} = persönlicher Link zum Anmeldebogen. Bei Mitgliedern mit aktiviertem Konto fällt der ganze Absatz damit weg. Testmail zeigt nur einen Platzhalter, damit kein Link verbraucht wird.</small>';
 		$html .= self::form( 'text', $jahr ) . '<div class="zeile"><label style="flex:1">Betreff<input name="betreff" value="' . esc_attr( $o['betreff'] ) . '" style="width:100%"' . disabled( $lock, true, false ) . '></label><label>Versand am<input type="date" name="datum" value="' . esc_attr( $o['datum'] ) . '"' . disabled( $lock, true, false ) . '></label><label>um<input type="time" name="zeit" value="' . esc_attr( $o['zeit'] ) . '"' . disabled( $lock, true, false ) . '></label></div>';
 		$html .= '<textarea class="jr-text" name="text"' . disabled( $lock, true, false ) . '>' . esc_textarea( $o['text'] ) . '</textarea>';
 		$html .= $lock ? '</form>' : '<div class="zeile"><button>Text speichern</button></div></form>';
