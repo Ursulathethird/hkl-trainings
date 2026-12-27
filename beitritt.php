@@ -329,7 +329,11 @@ Rechtliches
 		$html .= '<div class="text" tabindex="0">' . self::text_html( (string) get_option( self::OPT_TEXT ) ) . '</div>';
 		$html .= '<div id="hkl-jugend" style="display:none"><p class="klein">Du bist unter 18. Eine erziehungsberechtigte Person muss die Teilnahmebedingungen mit dir besprechen und zustimmen.</p>';
 		$html .= '<label for="b-erz">Name der erziehungsberechtigten Person</label><input type="text" id="b-erz" name="erziehungsberechtigt" value="' . $v( 'erziehungsberechtigt' ) . '">';
-		$html .= '<label class="check"><input type="checkbox" name="erz_ok" value="1"> Die erziehungsberechtigte Person hat die Teilnahmebedingungen mit mir besprochen und ist einverstanden.</label></div>';
+		$html .= '<label class="check"><input type="checkbox" name="erz_ok" value="1"> Die erziehungsberechtigte Person hat die Teilnahmebedingungen mit mir besprochen und ist einverstanden.</label>';
+		if ( class_exists( 'HKL_Einwilligung' ) ) {
+			$html .= '<p class="klein">Laut Statuten braucht es zusätzlich die <strong>schriftliche Einwilligung</strong>: <a href="' . esc_url( HKL_Einwilligung::formular_url() ) . '" target="_blank" rel="noopener">📄 Formular zum Ausdrucken</a>. Unterschrieben kannst du es nach der Anmeldung unter «Mein Konto» hochladen oder im Training dem Vorstand abgeben.</p>';
+		}
+		$html .= '</div>';
 		$html .= '<label class="check"><input type="checkbox" name="akzeptiert" value="1" required> Ich habe die Teilnahmebedingungen gelesen und akzeptiere sie. Die Teilnahme erfolgt auf eigene Gefahr.</label>';
 		$stat  = self::statuten_url();
 		if ( $stat ) {

@@ -10,6 +10,7 @@ Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen 
 - Der Vorstand erhält nach jeder abgeschlossenen Anmeldung eine Mail «Anmeldung abgeschlossen» mit der vCard. Bestehende Mitglieder (Häkchen beim Import) erhalten weiterhin keine Willkommensmail.
 - Bereits verschickte Links funktionieren weiter und führen ebenfalls zum ganzen Bogen.
 - **Vereinsstatuten**: Unter *Benutzer › Beitrittslink* lässt sich die Adresse des Statuten-PDFs eintragen. Dann zeigt der Anmeldebogen (Beitrittslink und persönlicher Link) einen Abschnitt «Vereinsstatuten» mit Link und dem Pflicht-Häkchen «gelesen und akzeptiert». Datum der Zustimmung steht im Benutzerprofil. Feld leer = kein Statuten-Häkchen.
+- **Einwilligung der Eltern (unter 18, Statuten Art. 5)**: Der Anmeldebogen verlinkt bei unter 18 ein Formular zum Ausdrucken (vorausgefüllt, wenn eingeloggt). Das unterschriebene Formular lädt das Mitglied unter «Mein Konto» als PDF oder Foto hoch (der Vorstand erhält eine Mail), oder der Vorstand lädt es im Benutzerprofil hoch (Benutzer › bearbeiten › «Einwilligung der Eltern»). Die Dateien liegen geschützt in `wp-content/uploads/hkl-privat/` (nicht in der Mediathek) und sind nur für das Mitglied selbst und den Vorstand abrufbar. Die Anmeldung wird dadurch nicht blockiert.
 
 ## Neu in Version 2.32
 
