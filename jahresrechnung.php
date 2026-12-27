@@ -131,7 +131,7 @@ final class HKL_Jahresrechnung {
 		}
 		$rs = self::rechnungen( $u, $jahr );
 		foreach ( $rs as $r ) {
-			if ( $r->bezahlt_am ) {
+			if ( HKL_Kasse::gesperrt_durch( $r ) ) {
 				return false;
 			}
 		}
@@ -192,6 +192,25 @@ final class HKL_Jahresrechnung {
 	}
 
 	/**
+	 * Für Mitglieder, die nichts bezahlen (Beitrag CHF 0): Sätze mit {rhythmus} und Absätze zum Bezahlen
+	 * ({link}, {betrag}, {faellig}, {summe}, TWINT, QR-Rechnung, Raten) weglassen. So braucht es keinen zweiten Mailtext.
+	 */
+	public static function ohne_zahlung( $text ) {
+		$absaetze = preg_split( "/\n[ \t]*\n/", (string) $text );
+		$out      = array();
+		foreach ( $absaetze as $a ) {
+			if ( preg_match( '/\{(link|betrag|faellig|summe)\}|TWINT|QR-Rechnung|\bRaten\b|überweis|einzahl/iu', $a ) ) {
+				continue;
+			}
+			$a = preg_replace( '/^[ \t]+/m', '', preg_replace( '/[^.!?\n]*\{rhythmus\}[^.!?\n]*[.!?]?/u', '', $a ) );
+			if ( '' !== trim( $a ) ) {
+				$out[] = rtrim( $a );
+			}
+		}
+		return implode( "\n\n", $out );
+	}
+
+	/**
 	 * Betreff und Text der Jahresrechnung für ein Mitglied.
 	 *
 	 * {anmeldelink}: persönlicher Link zum Anmeldebogen, nur für noch nicht aktivierte Konten. Bei aktivierten
@@ -202,13 +221,14 @@ final class HKL_Jahresrechnung {
 		$rs    = array_filter(
 			self::rechnungen( $u, $jahr ),
 			function ( $r ) {
-				return ! $r->bezahlt_am;
+				return ! $r->bezahlt_am || abs( (float) $r->betrag ) < 0.005; // Rechnung über CHF 0 gehört in die Mail
 			}
 		);
 		$liste = '';
 		$summe = 0;
 		foreach ( $rs as $r ) {
-			$liste .= '- ' . $r->bezeichnung . ': ' . HKL_Zahlungen::chf( $r->betrag ) . ( $r->faellig ? ', fällig ' . wp_date( 'd.m.Y', strtotime( $r->faellig . ' 12:00' ) ) : '' ) . "\n";
+			$null   = abs( (float) $r->betrag ) < 0.005;
+			$liste .= '- ' . $r->bezeichnung . ': ' . HKL_Zahlungen::chf( $r->betrag ) . ( $null ? ', nichts zu bezahlen' : ( $r->faellig ? ', fällig ' . wp_date( 'd.m.Y', strtotime( $r->faellig . ' 12:00' ) ) : '' ) ) . "\n";
 			$summe += (float) $r->betrag;
 		}
 		list( $betrag ) = HKL_Verein::beitrag_fuer( $u->ID, $jahr );
@@ -220,6 +240,9 @@ final class HKL_Jahresrechnung {
 		}
 		$text      = (string) $o['text'];
 		$betreff   = (string) $o['betreff'];
+		if ( $rs && $summe < 0.005 ) {
+			$text = self::ohne_zahlung( $text );
+		}
 		$anmeldung = '';
 		if ( false !== strpos( $text . $betreff, '{anmeldelink}' ) ) {
 			$aktiv = ! class_exists( 'HKL_Einladungen' ) || get_user_meta( $u->ID, HKL_Einladungen::META_AKT, true );
@@ -289,7 +312,7 @@ final class HKL_Jahresrechnung {
 			}
 			list( $betreff, $text, $hat ) = self::mail_fuer( $u, $jahr, $o, true );
 			if ( ! $hat ) {
-				continue; // keine offene Rechnung (z.B. schon bezahlt oder Beitrag 0)
+				continue; // keine offene Rechnung (z.B. schon bezahlt)
 			}
 			if ( wp_mail( $u->user_email, $betreff, $text ) ) {
 				update_user_meta( $u->ID, 'hkl_jr_' . $jahr . '_mail', current_time( 'mysql' ) );
@@ -586,7 +609,7 @@ final class HKL_Jahresrechnung {
 		$html .= '</div></div>';
 
 		// Schritt 3: Text und Datum.
-		$html .= '<div class="jr-schritt" style="margin-top:18px"><span class="jr-nr">3</span><div style="flex:1;min-width:0"><strong>Text und Versandzeitpunkt</strong><br><small>Platzhalter: {vorname} {name} {jahr} {jahresbeitrag} {betrag} {faellig} {rhythmus} {rechnungen} {summe} {link} {anmeldelink}</small><br><small>{anmeldelink} = persönlicher Link zum Anmeldebogen. Bei Mitgliedern mit aktiviertem Konto fällt der ganze Absatz damit weg. Testmail zeigt nur einen Platzhalter, damit kein Link verbraucht wird.</small>';
+		$html .= '<div class="jr-schritt" style="margin-top:18px"><span class="jr-nr">3</span><div style="flex:1;min-width:0"><strong>Text und Versandzeitpunkt</strong><br><small>Platzhalter: {vorname} {name} {jahr} {jahresbeitrag} {betrag} {faellig} {rhythmus} {rechnungen} {summe} {link} {anmeldelink}</small><br><small>{anmeldelink} = persönlicher Link zum Anmeldebogen. Bei Mitgliedern mit aktiviertem Konto fällt der ganze Absatz damit weg. Testmail zeigt nur einen Platzhalter, damit kein Link verbraucht wird.</small><br><small>Mitglieder mit Beitrag CHF 0 (z. B. Ehrenmitglieder) erhalten dieselbe Mail ohne Zahlungsteil: Sätze mit {rhythmus} und Absätze mit {link}, {betrag}, {faellig}, {summe}, TWINT, QR-Rechnung oder Raten fallen weg.</small>';
 		$html .= self::form( 'text', $jahr ) . '<div class="zeile"><label style="flex:1">Betreff<input name="betreff" value="' . esc_attr( $o['betreff'] ) . '" style="width:100%"' . disabled( $lock, true, false ) . '></label><label>Versand am<input type="date" name="datum" value="' . esc_attr( $o['datum'] ) . '"' . disabled( $lock, true, false ) . '></label><label>um<input type="time" name="zeit" value="' . esc_attr( $o['zeit'] ) . '"' . disabled( $lock, true, false ) . '></label></div>';
 		$html .= '<textarea class="jr-text" name="text"' . disabled( $lock, true, false ) . '>' . esc_textarea( $o['text'] ) . '</textarea>';
 		$html .= $lock ? '</form>' : '<div class="zeile"><button>Text speichern</button></div></form>';
