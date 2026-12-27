@@ -20,6 +20,7 @@ final class HKL_Einwilligung {
 
 	public static function init() {
 		add_action( 'template_redirect', array( __CLASS__, 'formular' ) );
+		add_action( 'delete_user', array( __CLASS__, 'loeschen' ) ); // Datei mit dem Konto löschen
 		add_action( 'admin_post_hkl_einwilligung_upload', array( __CLASS__, 'handle_upload' ) );
 		add_action( 'admin_post_hkl_einwilligung_datei', array( __CLASS__, 'handle_datei' ) );
 		add_action( 'user_edit_form_tag', array( __CLASS__, 'form_tag' ) );
@@ -138,7 +139,7 @@ final class HKL_Einwilligung {
 		return true;
 	}
 
-	private static function loeschen( $user_id ) {
+	public static function loeschen( $user_id ) {
 		$d = self::datei( $user_id );
 		if ( $d ) {
 			wp_delete_file( self::pfad( $d['datei'] ) );

@@ -15,7 +15,7 @@ final class HKL_Jahresrechnung {
 	const PRO_ANFRAGE = 20; // Mails pro Durchgang, damit der Server nicht in ein Zeitlimit läuft
 
 	public static function init() {
-		foreach ( array( 'anpassen', 'erzeugen', 'text', 'test', 'scharf' ) as $a ) {
+		foreach ( array( 'anpassen', 'erzeugen', 'text', 'test', 'scharf', 'einzeln' ) as $a ) {
 			add_action( 'admin_post_hkl_jr_' . $a, array( __CLASS__, 'handle_' . $a ) );
 		}
 		add_action( self::HOOK, array( __CLASS__, 'versand' ) );
@@ -256,6 +256,7 @@ final class HKL_Jahresrechnung {
 		}
 		$ersetzen = array(
 			'{anmeldelink}'   => $anmeldung,
+			'{abmeldelink}'   => class_exists( 'HKL_Austritt' ) ? HKL_Austritt::url( $u ) : '',
 			'{vorname}'       => $u->first_name ? $u->first_name : HKL_Verein::name( $u ),
 			'{name}'          => HKL_Verein::name( $u ),
 			'{jahr}'          => (string) (int) $jahr,
@@ -437,6 +438,25 @@ final class HKL_Jahresrechnung {
 		self::zurueck( $ok ? 'jr_test' : 'jr_test_fehler', $jahr );
 	}
 
+	/** Echte Jahresrechnungs-Mail (mit echtem Anmeldelink) an ein einzelnes Mitglied, z. B. zum Testen oder für Nachzügler. */
+	public static function handle_einzeln() {
+		$jahr = self::pruefen( 'hkl_jr_einzeln' );
+		$uid  = isset( $_POST['user_id'] ) ? (int) $_POST['user_id'] : 0; // phpcs:ignore WordPress.Security.NonceVerification
+		$u    = get_userdata( $uid );
+		if ( ! $u || empty( $_POST['bestaetigt'] ) || ! is_email( $u->user_email ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			self::zurueck( 'jr_einzeln_fehler', $jahr );
+		}
+		list( $betreff, $text, $hat ) = self::mail_fuer( $u, $jahr, self::opt( $jahr ), true );
+		if ( ! $hat ) {
+			self::zurueck( 'jr_einzeln_keine', $jahr );
+		}
+		$ok = wp_mail( $u->user_email, $betreff, $text );
+		if ( $ok ) {
+			update_user_meta( $u->ID, 'hkl_jr_' . (int) $jahr . '_mail', current_time( 'mysql' ) );
+		}
+		self::zurueck( $ok ? 'jr_einzeln' : 'jr_einzeln_fehler', $jahr );
+	}
+
 	public static function handle_scharf() {
 		$jahr = self::pruefen( 'hkl_jr_scharf' );
 		$o    = self::opt( $jahr );
@@ -492,6 +512,9 @@ final class HKL_Jahresrechnung {
 			'jr_text'         => array( 'Text und Versandzeitpunkt gespeichert.', true ),
 			'jr_test'         => array( 'Testmail an deine eigene Adresse verschickt.', true ),
 			'jr_test_fehler'  => array( 'Die Testmail konnte nicht verschickt werden. Ist der Mailversand (z. B. WP Mail SMTP mit Gmail) eingerichtet?', false ),
+			'jr_einzeln'        => array( 'Jahresrechnungs-Mail mit echtem Anmeldelink an das Mitglied verschickt.', true ),
+			'jr_einzeln_fehler' => array( 'Die Mail wurde nicht verschickt. Häkchen gesetzt und Mailversand eingerichtet?', false ),
+			'jr_einzeln_keine'  => array( 'Das Mitglied hat für dieses Jahr keine Rechnung. Zuerst die Rechnung erzeugen.', false ),
 			'jr_scharf'       => array( 'Scharf gestellt: Die Mails werden zum gewählten Zeitpunkt automatisch verschickt.', true ),
 			'jr_aus'          => array( 'Versand gestoppt. Es wird nichts verschickt, bis du wieder scharf stellst.', true ),
 			'jr_bestaetigen'  => array( 'Bitte zuerst bestätigen, dass Rechnungen und Text geprüft sind.', false ),
@@ -609,7 +632,7 @@ final class HKL_Jahresrechnung {
 		$html .= '</div></div>';
 
 		// Schritt 3: Text und Datum.
-		$html .= '<div class="jr-schritt" style="margin-top:18px"><span class="jr-nr">3</span><div style="flex:1;min-width:0"><strong>Text und Versandzeitpunkt</strong><br><small>Platzhalter: {vorname} {name} {jahr} {jahresbeitrag} {betrag} {faellig} {rhythmus} {rechnungen} {summe} {link} {anmeldelink}</small><br><small>{anmeldelink} = persönlicher Link zum Anmeldebogen. Bei Mitgliedern mit aktiviertem Konto fällt der ganze Absatz damit weg. Testmail zeigt nur einen Platzhalter, damit kein Link verbraucht wird.</small><br><small>Mitglieder mit Beitrag CHF 0 (z. B. Ehrenmitglieder) erhalten dieselbe Mail ohne Zahlungsteil: Sätze mit {rhythmus} und Absätze mit {link}, {betrag}, {faellig}, {summe}, TWINT, QR-Rechnung oder Raten fallen weg.</small>';
+		$html .= '<div class="jr-schritt" style="margin-top:18px"><span class="jr-nr">3</span><div style="flex:1;min-width:0"><strong>Text und Versandzeitpunkt</strong><br><small>Platzhalter: {vorname} {name} {jahr} {jahresbeitrag} {betrag} {faellig} {rhythmus} {rechnungen} {summe} {link} {anmeldelink} {abmeldelink}</small><br><small>{anmeldelink} = persönlicher Link zum Anmeldebogen. Bei Mitgliedern mit aktiviertem Konto fällt der ganze Absatz damit weg. Testmail zeigt nur einen Platzhalter, damit kein Link verbraucht wird.</small><br><small>{abmeldelink} = persönlicher Link zum Austritt. Er öffnet eine Bestätigungsseite, erst dort wird das Konto gelöscht. Unbezahlte Beitragsrechnungen dieses und des kommenden Jahres werden storniert, bezahlte Posten bleiben, der Kassier erhält eine Mail.</small><br><small>Mitglieder mit Beitrag CHF 0 (z. B. Ehrenmitglieder) erhalten dieselbe Mail ohne Zahlungsteil: Sätze mit {rhythmus} und Absätze mit {link}, {betrag}, {faellig}, {summe}, TWINT, QR-Rechnung oder Raten fallen weg.</small>';
 		$html .= self::form( 'text', $jahr ) . '<div class="zeile"><label style="flex:1">Betreff<input name="betreff" value="' . esc_attr( $o['betreff'] ) . '" style="width:100%"' . disabled( $lock, true, false ) . '></label><label>Versand am<input type="date" name="datum" value="' . esc_attr( $o['datum'] ) . '"' . disabled( $lock, true, false ) . '></label><label>um<input type="time" name="zeit" value="' . esc_attr( $o['zeit'] ) . '"' . disabled( $lock, true, false ) . '></label></div>';
 		$html .= '<textarea class="jr-text" name="text"' . disabled( $lock, true, false ) . '>' . esc_textarea( $o['text'] ) . '</textarea>';
 		$html .= $lock ? '</form>' : '<div class="zeile"><button>Text speichern</button></div></form>';
@@ -619,6 +642,13 @@ final class HKL_Jahresrechnung {
 				$html .= '<option value="' . (int) $r['u']->ID . '">' . esc_html( HKL_Verein::name( $r['u'] ) ) . '</option>';
 			}
 			$html .= '</select></label><button class="hell">✉️ Testmail an ' . esc_html( wp_get_current_user()->user_email ) . '</button></div></form>';
+			$html .= self::form( 'einzeln', $jahr ) . '<div class="zeile"><label>Echte Mail an ein einzelnes Mitglied (mit echtem Anmeldelink)<select name="user_id">';
+			foreach ( $z as $r ) {
+				if ( $r['rs'] ) {
+					$html .= '<option value="' . (int) $r['u']->ID . '">' . esc_html( HKL_Verein::name( $r['u'] ) . ( $r['mail'] ? ' (schon verschickt)' : '' ) ) . '</option>';
+				}
+			}
+			$html .= '</select></label><label style="flex-direction:row;gap:6px;font-size:14px;align-items:center"><input type="checkbox" name="bestaetigt" value="1" required> wirklich an dieses Mitglied senden</label><button class="hell">✉️ Jetzt senden</button></div></form>';
 		}
 		$html .= '</div></div>';
 

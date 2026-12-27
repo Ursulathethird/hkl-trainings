@@ -2,6 +2,18 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.38
+
+- **Jahresrechnung einzeln verschicken:** Unter «Jahresrechnung», Schritt 3, gibt es neben der Testmail neu «Echte Mail an ein einzelnes Mitglied». Sie geht mit echtem Anmelde- und Austrittslink an dieses eine Mitglied und wird als verschickt markiert, sodass der spätere Versand an alle es auslässt. Praktisch zum Testen mit einem Testmitglied oder für Nachzügler. Alle anderen Mitglieder bleiben unberührt.
+
+## Neu in Version 2.37
+
+- **Austrittslink in der Jahresrechnung:** Neuer Platzhalter {abmeldelink} mit einem persönlichen Link zum Austritt aus dem Verein. Er funktioniert ohne Login, auch bei schon aktivierten Konten, und macht den Anmeldelink nicht ungültig.
+- Der Link öffnet nur eine Bestätigungsseite, weil Mailprogramme Links teils automatisch aufrufen. Erst nach Häkchen und Klick auf «Austritt bestätigen» wird das Benutzerkonto gelöscht.
+- Beim Austritt werden unbezahlte Beitragsrechnungen des laufenden und des kommenden Jahres storniert. Rechnungen aus früheren Jahren, teilweise bezahlte oder von Hand geänderte Beiträge und andere offene Posten (z. B. Shop) bleiben stehen und werden in der Mail an den Kassier aufgeführt. Bezahlte Posten bleiben in der Buchhaltung. Kassier und Vorstandsadresse bekommen bei jedem Austritt eine Mail.
+- Konten von Vorstand, Kassier und Administratoren lassen sich so nicht löschen.
+- Beim Löschen eines Kontos wird auch eine hochgeladene Einwilligung der Eltern gelöscht.
+
 ## Neu in Version 2.36
 
 - **Ehrenmitglieder und 100 % Ermässigung:** Wer nichts bezahlt, erhält trotzdem eine Beitragsrechnung über CHF 0. Sie gilt sofort als erledigt, wird also nie fällig, nie gemahnt und zeigt kein TWINT und keine QR-Rechnung.
