@@ -24,6 +24,7 @@ final class HKL_Kasse {
 		add_action( 'admin_post_hkl_buchung', array( __CLASS__, 'handle_buchung' ) );
 		add_action( 'admin_post_hkl_bilanz', array( __CLASS__, 'handle_bilanz' ) );
 		add_action( 'admin_post_hkl_rhythmus', array( __CLASS__, 'handle_rhythmus' ) );
+		add_action( 'wp_ajax_hkl_zahlung_start', array( __CLASS__, 'ajax_zahlung_start' ) );
 		add_action( 'admin_post_hkl_buchungen_export', array( __CLASS__, 'handle_export' ) );
 		add_action( 'template_redirect', array( __CLASS__, 'jahresbericht' ), 1 );
 	}
@@ -119,11 +120,82 @@ final class HKL_Kasse {
 			wp_die( 'Keine Berechtigung.', '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( 'hkl_rhythmus_' . $uid );
-		$r = isset( $_POST['rhythmus'] ) ? sanitize_key( $_POST['rhythmus'] ) : 'jahr';
-		update_user_meta( $uid, self::META_RHYTH, isset( self::rhythmen()[ $r ] ) ? $r : 'jahr' );
+		$r   = isset( $_POST['rhythmus'] ) ? sanitize_key( $_POST['rhythmus'] ) : 'jahr';
+		$r   = isset( self::rhythmen()[ $r ] ) ? $r : 'jahr';
+		$alt = self::rhythmus( $uid );
+		update_user_meta( $uid, self::META_RHYTH, $r );
+		$erg = $alt !== $r ? self::rechnungen_anpassen( get_userdata( $uid ) ) : '';
+		set_transient( 'hkl_rhythmus_erg_' . get_current_user_id(), $erg, 10 * MINUTE_IN_SECONDS );
 		$url = wp_get_referer() ? wp_get_referer() : home_url( '/' );
 		wp_safe_redirect( add_query_arg( 'hkl_msg', 'rhythmus', remove_query_arg( 'hkl_msg', strtok( $url, '#' ) ) ) . '#hkl-rhythmus' );
 		exit;
+	}
+
+	/**
+	 * Nach einem Wechsel des Zahlungsrhythmus noch offene Beitragsrechnungen (laufendes und nächstes Jahr)
+	 * neu aufteilen. Der Jahresbeitrag bleibt gleich. Unverändert bleiben Jahre mit einer bezahlten Rechnung,
+	 * mit einem geänderten Betrag (z.B. Teilzahlung) oder mit einer bereits gestarteten Zahlung (TWINT oder
+	 * QR-Rechnung geöffnet). Rückgabe: 'angepasst', 'gesperrt' oder '' (nichts zu tun).
+	 */
+	public static function rechnungen_anpassen( $user ) {
+		global $wpdb;
+		if ( ! $user || ! class_exists( 'HKL_Jahresrechnung' ) ) {
+			return '';
+		}
+		$t      = HKL_Zahlungen::table();
+		$start  = (array) get_user_meta( $user->ID, 'hkl_zahl_start', true );
+		$jetzt  = (int) current_time( 'Y' );
+		$ergeb  = '';
+		foreach ( array( $jetzt, $jetzt + 1 ) as $jahr ) {
+			$rs = HKL_Jahresrechnung::rechnungen( $user, $jahr );
+			if ( ! $rs ) {
+				continue;
+			}
+			$summe = 0.0;
+			$frei  = true;
+			foreach ( $rs as $rg ) {
+				$summe += (float) $rg->betrag;
+				if ( $rg->bezahlt_am || isset( $start[ (int) $rg->id ] ) ) {
+					$frei = false;
+				}
+			}
+			if ( abs( $summe - (float) get_user_meta( $user->ID, 'hkl_jb_' . $jahr . '_summe', true ) ) > 0.004 ) {
+				$frei = false; // Betrag wurde von Hand oder durch eine Teilzahlung geändert.
+			}
+			if ( ! $frei ) {
+				$ergeb = 'gesperrt';
+				continue;
+			}
+			foreach ( $rs as $rg ) {
+				$wpdb->delete( $t, array( 'id' => (int) $rg->id ) ); // phpcs:ignore WordPress.DB
+			}
+			foreach ( array( '', '_bis', '_summe' ) as $sfx ) {
+				delete_user_meta( $user->ID, 'hkl_jb_' . $jahr . $sfx );
+			}
+			$r = self::rhythmus( $user->ID );
+			$l = 'quartal' === $r ? 3 : ( 'semester' === $r ? 6 : 12 );
+			self::beitrag_rate( $user, $jahr, $jahr > $jetzt ? $l : max( $l, (int) current_time( 'n' ) ) );
+			if ( 'gesperrt' !== $ergeb ) {
+				$ergeb = 'angepasst';
+			}
+		}
+		return $ergeb;
+	}
+
+	/** Merkt sich, dass ein Mitglied eine Zahlung begonnen hat (TWINT angetippt oder QR-Rechnung geöffnet). */
+	public static function ajax_zahlung_start() {
+		check_ajax_referer( 'hkl_zahlung_start', 'n' );
+		global $wpdb;
+		$id = isset( $_POST['id'] ) ? (int) $_POST['id'] : 0;
+		$t  = HKL_Zahlungen::table();
+		$p  = $id ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t} WHERE id = %d", $id ) ) : null; // phpcs:ignore WordPress.DB
+		$u  = wp_get_current_user();
+		if ( $p && strtolower( $u->user_email ) === strtolower( $p->email ) && ! $p->bezahlt_am ) {
+			$s        = (array) get_user_meta( $u->ID, 'hkl_zahl_start', true );
+			$s[ $id ] = time();
+			update_user_meta( $u->ID, 'hkl_zahl_start', array_filter( $s ) );
+		}
+		wp_die( '1' );
 	}
 
 	/** Auswahl im Bereich «Meine Zahlungen». */
@@ -136,13 +208,18 @@ final class HKL_Kasse {
 		$ok   = isset( $_GET['hkl_msg'] ) && 'rhythmus' === $_GET['hkl_msg']; // phpcs:ignore WordPress.Security.NonceVerification
 		$html = '<details id="hkl-rhythmus" class="hkl-rhythmus" style="margin:0 0 14px;background:#f6f8fa;border-radius:6px;padding:8px 12px"' . ( $ok ? ' open' : '' ) . '><summary>🗓 Mitgliederbeitrag: ' . esc_html( self::rhythmus_kurz( $akt ) === 'Jahr' ? 'jährlich' : ( 'Semester' === self::rhythmus_kurz( $akt ) ? 'halbjährlich' : 'vierteljährlich' ) ) . ' bezahlen (ändern)</summary>';
 		if ( $ok ) {
-			$html .= '<p class="ok" style="margin:8px 0">Gespeichert. Die Wahl gilt für alle Beitragsrechnungen, die noch nicht erstellt sind.</p>';
+			$erg   = get_transient( 'hkl_rhythmus_erg_' . $uid );
+			$texte = array(
+				'angepasst' => 'Gespeichert. Deine offene Beitragsrechnung wurde an den neuen Rhythmus angepasst.',
+				'gesperrt'  => 'Gespeichert. Deine aktuelle Rechnung bleibt unverändert, weil sie schon (teilweise) bezahlt ist oder eine Zahlung begonnen wurde. Der neue Rhythmus gilt ab der nächsten Rechnung. Bei Fragen melde dich beim Kassier.',
+			);
+			$html .= '<p class="ok" style="margin:8px 0">' . esc_html( isset( $texte[ $erg ] ) ? $texte[ $erg ] : 'Gespeichert.' ) . '</p>';
 		}
 		$html .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin-top:8px"><input type="hidden" name="action" value="hkl_rhythmus"><input type="hidden" name="user_id" value="' . (int) $uid . '">' . wp_nonce_field( 'hkl_rhythmus_' . $uid, '_wpnonce', true, false );
 		foreach ( self::rhythmen() as $k => $l ) {
 			$html .= '<label style="display:block;margin:4px 0"><input type="radio" name="rhythmus" value="' . esc_attr( $k ) . '"' . checked( $akt, $k, false ) . '> ' . esc_html( $l ) . '</label>';
 		}
-		$html .= '<p><small>Der Jahresbeitrag bleibt gleich, er wird nur aufgeteilt. Eine bereits erstellte Rechnung bleibt, wie sie ist.</small></p><button type="submit" class="hkl-qr-print">Speichern</button></form></details>';
+		$html .= '<p><small>Der Jahresbeitrag bleibt gleich, er wird nur aufgeteilt. Eine noch offene Beitragsrechnung wird automatisch angepasst. Hast du schon bezahlt oder eine Zahlung begonnen, bleibt sie, wie sie ist. Ändere den Rhythmus deshalb vor dem Bezahlen.</small></p><button type="submit" class="hkl-qr-print">Speichern</button></form></details>';
 		return $html;
 	}
 

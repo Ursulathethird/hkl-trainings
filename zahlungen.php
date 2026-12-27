@@ -363,14 +363,16 @@ final class HKL_Zahlungen {
 				$html .= '<td>' . ( $r->faellig ? esc_html( wp_date( 'd.m.Y', strtotime( $r->faellig . ' 12:00' ) ) ) . ( $ueber ? ' <strong style="color:#c62828!important">überfällig</strong>' : '' ) : '–' ) . '</td>';
 				$html .= '<td class="r">' . esc_html( self::chf( $r->betrag ) ) . '</td></tr>';
 				if ( HKL_QR::twint() ) {
-					$html .= '<tr class="tw"><td colspan="3"><a class="hkl-twint" href="' . esc_url( HKL_QR::twint_link( $r ) ) . '" target="_blank" rel="noopener">Mit TWINT bezahlen</a> <small>Betrag und Zahlungszweck sind schon ausgefüllt.</small></td></tr>';
+					$html .= '<tr class="tw"><td colspan="3"><a class="hkl-twint" data-hkl-start="' . (int) $r->id . '" href="' . esc_url( HKL_QR::twint_link( $r ) ) . '" target="_blank" rel="noopener">Mit TWINT bezahlen</a> <small>Betrag und Zahlungszweck sind schon ausgefüllt.</small></td></tr>';
 				}
 				$teil  = HKL_QR::zahlteil( $r, wp_get_current_user() );
 				if ( $teil ) {
-					$html .= '<tr class="qr"><td colspan="3"><details><summary>📱 QR-Rechnung anzeigen</summary>' . $teil . '<button type="button" class="hkl-qr-print">🖨 Drucken</button></details></td></tr>';
+					$html .= '<tr class="qr"><td colspan="3"><details data-hkl-start="' . (int) $r->id . '"><summary>📱 QR-Rechnung anzeigen</summary>' . $teil . '<button type="button" class="hkl-qr-print">🖨 Drucken</button></details></td></tr>';
 				}
 			}
 			$html .= '</tbody></table>';
+			// Zahlung begonnen? (TWINT angetippt oder QR-Rechnung geöffnet) – dann passt ein Rhythmuswechsel die Rechnung nicht mehr an.
+			$html .= '<script>(function(){var u=' . wp_json_encode( admin_url( 'admin-ajax.php' ) ) . ',n=' . wp_json_encode( wp_create_nonce( 'hkl_zahlung_start' ) ) . ';function m(id){try{var f=new FormData();f.append("action","hkl_zahlung_start");f.append("n",n);f.append("id",id);navigator.sendBeacon(u,f);}catch(e){}}document.querySelectorAll("a[data-hkl-start]").forEach(function(a){a.addEventListener("click",function(){m(a.dataset.hklStart);});});document.querySelectorAll("details[data-hkl-start]").forEach(function(d){d.addEventListener("toggle",function(){if(d.open)m(d.dataset.hklStart);});});})();</script>';
 			if ( HKL_QR::bereit() ) {
 				$html .= HKL_QR::assets() . '<p><small>Scanne den QR-Code in deiner Banking-App (Funktion «QR-Rechnung scannen»). Bei mehreren offenen Posten bitte jeden einzeln bezahlen, damit die Zahlung richtig zugeordnet wird.</small></p>';
 			}

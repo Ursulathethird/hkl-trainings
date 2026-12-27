@@ -433,7 +433,11 @@ final class HKL_Verein {
 		update_user_meta( $uid, self::META_NOTIZ, self::p( 'notiz' ) );
 		$rh = self::p( 'rhythmus' );
 		if ( isset( HKL_Kasse::rhythmen()[ $rh ] ) ) {
+			$rh_alt = HKL_Kasse::rhythmus( $uid );
 			update_user_meta( $uid, HKL_Kasse::META_RHYTH, $rh );
+			if ( $rh_alt !== $rh ) {
+				HKL_Kasse::rechnungen_anpassen( get_userdata( $uid ) ); // offene, unberührte Beitragsrechnungen neu aufteilen
+			}
 		}
 		$ein = self::p( 'eintritt' );
 		if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $ein ) ) {
