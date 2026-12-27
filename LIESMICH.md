@@ -2,11 +2,14 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.35
+
+- **Zahlungsrhythmus nachträglich ändern**: Wechselt ein Mitglied (oder der Kassier) den Rhythmus, wird die noch offene Beitragsrechnung des laufenden und des nächsten Jahres automatisch neu aufgeteilt. Der Jahresbeitrag bleibt gleich, die Jahresrechnungs-Mail wird nicht nochmals verschickt. Unverändert bleibt eine Rechnung, wenn sie bezahlt ist, ihr Betrag geändert wurde (z.B. Teilzahlung) oder das Mitglied schon «Mit TWINT bezahlen» angetippt bzw. die QR-Rechnung geöffnet hat. Dann gilt der neue Rhythmus ab der nächsten Rechnung.
+
 ## Neu in Version 2.34: Anmeldelink in der Jahresrechnung
 
 - Neuer Platzhalter **{anmeldelink}** im Mailtext der Jahresrechnung: persönlicher Link zum Anmeldebogen für Mitglieder, deren Konto noch nicht aktiviert ist. Bei Mitgliedern mit aktiviertem Konto fällt der ganze Absatz mit dem Platzhalter weg.
 - Der Link wird erst beim echten Versand erzeugt. Die Testmail zeigt nur einen Platzhalter, damit kein Link ungültig wird (jeder neue Link ersetzt den vorherigen).
-- **Zahlungsrhythmus nachträglich ändern**: Wechselt ein Mitglied (oder der Kassier) den Rhythmus, wird die noch offene Beitragsrechnung des laufenden und des nächsten Jahres automatisch neu aufgeteilt. Der Jahresbeitrag bleibt gleich, die Jahresrechnungs-Mail wird nicht nochmals verschickt. Unverändert bleibt eine Rechnung, wenn sie bezahlt ist, ihr Betrag geändert wurde (z.B. Teilzahlung) oder das Mitglied schon «Mit TWINT bezahlen» angetippt bzw. die QR-Rechnung geöffnet hat. Dann gilt der neue Rhythmus ab der nächsten Rechnung.
 
 ## Neu in Version 2.33: Ganzer Anmeldebogen über den persönlichen Link
 
@@ -223,7 +226,7 @@ Versendet wird über den Mailversand von WordPress. Damit die Mails über euren 
 
 **Zahlungsrhythmus**
 - Unter «Meine Zahlungen» wählt jedes aktive Mitglied: jährlich, halbjährlich (Januar und Juli) oder vierteljährlich (Januar, April, Juli, Oktober). Der Jahresbeitrag bleibt gleich und wird aufgeteilt (auf 5 Rappen gerundet, die letzte Rate gleicht aus).
-- Der Kassier sieht den Rhythmus als Abzeichen beim Mitglied und kann ihn unter «⚙️ Mitgliedschaft & Beitrag» ändern. Ein Wechsel passt eine noch offene Beitragsrechnung automatisch an (siehe Version 2.34).
+- Der Kassier sieht den Rhythmus als Abzeichen beim Mitglied und kann ihn unter «⚙️ Mitgliedschaft & Beitrag» ändern. Ein Wechsel passt eine noch offene Beitragsrechnung automatisch an (siehe Version 2.35).
 
 **Seite «Mitglieder & Beiträge»**
 - Oben wählt der Kassier das **Jahr**. Es gilt für die Zahlen, die Posten der Mitglieder (offene Posten werden immer gezeigt), Einnahmen/Ausgaben und die Jahresrechnung.
