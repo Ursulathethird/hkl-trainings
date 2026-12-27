@@ -15,7 +15,7 @@ final class HKL_Jahresrechnung {
 	const PRO_ANFRAGE = 20; // Mails pro Durchgang, damit der Server nicht in ein Zeitlimit läuft
 
 	public static function init() {
-		foreach ( array( 'anpassen', 'erzeugen', 'text', 'test', 'scharf' ) as $a ) {
+		foreach ( array( 'anpassen', 'erzeugen', 'text', 'test', 'scharf', 'einzeln' ) as $a ) {
 			add_action( 'admin_post_hkl_jr_' . $a, array( __CLASS__, 'handle_' . $a ) );
 		}
 		add_action( self::HOOK, array( __CLASS__, 'versand' ) );
@@ -438,6 +438,25 @@ final class HKL_Jahresrechnung {
 		self::zurueck( $ok ? 'jr_test' : 'jr_test_fehler', $jahr );
 	}
 
+	/** Echte Jahresrechnungs-Mail (mit echtem Anmeldelink) an ein einzelnes Mitglied, z. B. zum Testen oder für Nachzügler. */
+	public static function handle_einzeln() {
+		$jahr = self::pruefen( 'hkl_jr_einzeln' );
+		$uid  = isset( $_POST['user_id'] ) ? (int) $_POST['user_id'] : 0; // phpcs:ignore WordPress.Security.NonceVerification
+		$u    = get_userdata( $uid );
+		if ( ! $u || empty( $_POST['bestaetigt'] ) || ! is_email( $u->user_email ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			self::zurueck( 'jr_einzeln_fehler', $jahr );
+		}
+		list( $betreff, $text, $hat ) = self::mail_fuer( $u, $jahr, self::opt( $jahr ), true );
+		if ( ! $hat ) {
+			self::zurueck( 'jr_einzeln_keine', $jahr );
+		}
+		$ok = wp_mail( $u->user_email, $betreff, $text );
+		if ( $ok ) {
+			update_user_meta( $u->ID, 'hkl_jr_' . (int) $jahr . '_mail', current_time( 'mysql' ) );
+		}
+		self::zurueck( $ok ? 'jr_einzeln' : 'jr_einzeln_fehler', $jahr );
+	}
+
 	public static function handle_scharf() {
 		$jahr = self::pruefen( 'hkl_jr_scharf' );
 		$o    = self::opt( $jahr );
@@ -493,6 +512,9 @@ final class HKL_Jahresrechnung {
 			'jr_text'         => array( 'Text und Versandzeitpunkt gespeichert.', true ),
 			'jr_test'         => array( 'Testmail an deine eigene Adresse verschickt.', true ),
 			'jr_test_fehler'  => array( 'Die Testmail konnte nicht verschickt werden. Ist der Mailversand (z. B. WP Mail SMTP mit Gmail) eingerichtet?', false ),
+			'jr_einzeln'        => array( 'Jahresrechnungs-Mail mit echtem Anmeldelink an das Mitglied verschickt.', true ),
+			'jr_einzeln_fehler' => array( 'Die Mail wurde nicht verschickt. Häkchen gesetzt und Mailversand eingerichtet?', false ),
+			'jr_einzeln_keine'  => array( 'Das Mitglied hat für dieses Jahr keine Rechnung. Zuerst die Rechnung erzeugen.', false ),
 			'jr_scharf'       => array( 'Scharf gestellt: Die Mails werden zum gewählten Zeitpunkt automatisch verschickt.', true ),
 			'jr_aus'          => array( 'Versand gestoppt. Es wird nichts verschickt, bis du wieder scharf stellst.', true ),
 			'jr_bestaetigen'  => array( 'Bitte zuerst bestätigen, dass Rechnungen und Text geprüft sind.', false ),
@@ -620,6 +642,13 @@ final class HKL_Jahresrechnung {
 				$html .= '<option value="' . (int) $r['u']->ID . '">' . esc_html( HKL_Verein::name( $r['u'] ) ) . '</option>';
 			}
 			$html .= '</select></label><button class="hell">✉️ Testmail an ' . esc_html( wp_get_current_user()->user_email ) . '</button></div></form>';
+			$html .= self::form( 'einzeln', $jahr ) . '<div class="zeile"><label>Echte Mail an ein einzelnes Mitglied (mit echtem Anmeldelink)<select name="user_id">';
+			foreach ( $z as $r ) {
+				if ( $r['rs'] ) {
+					$html .= '<option value="' . (int) $r['u']->ID . '">' . esc_html( HKL_Verein::name( $r['u'] ) . ( $r['mail'] ? ' (schon verschickt)' : '' ) ) . '</option>';
+				}
+			}
+			$html .= '</select></label><label style="flex-direction:row;gap:6px;font-size:14px;align-items:center"><input type="checkbox" name="bestaetigt" value="1" required> wirklich an dieses Mitglied senden</label><button class="hell">✉️ Jetzt senden</button></div></form>';
 		}
 		$html .= '</div></div>';
 

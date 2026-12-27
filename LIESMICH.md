@@ -2,6 +2,10 @@
 
 Kleines WordPress-Plugin für die Historische Kampfkunst Luzern. Keine externen Dienste, keine Kosten, alle Daten bleiben in der eigenen WordPress-Datenbank.
 
+## Neu in Version 2.38
+
+- **Jahresrechnung einzeln verschicken:** Unter «Jahresrechnung», Schritt 3, gibt es neben der Testmail neu «Echte Mail an ein einzelnes Mitglied». Sie geht mit echtem Anmelde- und Austrittslink an dieses eine Mitglied und wird als verschickt markiert, sodass der spätere Versand an alle es auslässt. Praktisch zum Testen mit einem Testmitglied oder für Nachzügler. Alle anderen Mitglieder bleiben unberührt.
+
 ## Neu in Version 2.37
 
 - **Austrittslink in der Jahresrechnung:** Neuer Platzhalter {abmeldelink} mit einem persönlichen Link zum Austritt aus dem Verein. Er funktioniert ohne Login, auch bei schon aktivierten Konten, und macht den Anmeldelink nicht ungültig.
